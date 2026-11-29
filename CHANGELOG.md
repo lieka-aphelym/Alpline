@@ -4,6 +4,13 @@ What changed in each release of Alpline. Newest first.
 
 ## Unreleased
 
+- **Blackbox downloads add every flight again.** The installed app stopped after the first flight of a file (a
+  character in its own message could not be written), so the later flights of a session never showed up. A log that
+  stops in the middle, because the drone's memory was full or the power went, is now kept up to that point instead
+  of being refused whole: a 15-minute flight that filled the 16 MB flash was lost for its last few bytes.
+- **Saved live flights are no longer drawn under the ground.** While armed, Betaflight's radio telemetry sends the
+  height above the take-off point instead of the altitude above sea level; the live page knew it, the saved log did
+  not, and put the flight some 650 m underground. Logs saved before can be added again to be fixed.
 - **No more empty moment at start-up.** The installed app's first picture now stays until the launcher's window is
   on screen; between the two there used to be half a second to a second and a half with nothing, and the picture
   sometimes shrank to a small square just before it went. The window's title is right from the start too.
