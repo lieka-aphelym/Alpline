@@ -347,6 +347,42 @@ def test_live_flight_can_be_followed_from_another_screen():
     assert not jreq("GET", "/api/live/state?since=0")[1]["running"]
 
 
+def test_field_page_sees_a_drone_on_usb():
+    """The field page's "Drone USB" block: a Betaflight drone plugged in shows with its blackbox fill, a port another
+    program holds shows as busy, and nothing is asked again within 3 s. No real serial port: all faked."""
+    import time
+    from types import SimpleNamespace as NS
+    from serial.tools import list_ports
+    from fpv3d import server
+    from fpv3d.devices import Watcher
+    ports = [NS(device="COM5", hwid="USB VID:PID=0483:5740", description="STM32 VCP"),
+             NS(device="COM3", hwid="USB VID:PID=1209:4F54", description="Radio"),
+             NS(device="COM1", hwid="ACPI\\PNP0501", description="built-in")]
+    asked = []
+
+    def probe(dev):
+        asked.append(dev)
+        return dict(port=dev, board="FLWO", firmware="Betaflight 4.5.1", flash_used=2 ** 20, flash_total=16 * 2 ** 20) if dev == "COM5" else None
+
+    def can_open(dev):
+        return dev != "COM3"                                                 # the live link holds the radio
+    old, old_ports = dict(server._USB), list_ports.comports
+    try:
+        server._USB.update(watcher=Watcher(can_open, probe), at=0.0)
+        list_ports.comports = lambda: ports
+        st, j = jreq("GET", "/api/devices")
+        kinds = {d["port"]: d["kind"] for d in j["devices"]}
+        assert st == 200 and kinds == {"COM5": "drone", "COM3": "busy"}, j  # COM1 has no USB id: left out
+        drone = next(d for d in j["devices"] if d["kind"] == "drone")
+        assert drone["board"] == "FLWO" and drone["flash_used"] == 2 ** 20, drone
+        jreq("GET", "/api/devices")
+        assert asked == ["COM5"], asked                                      # within 3 s: not asked again
+        assert time.time() - server._USB["at"] < 3
+    finally:
+        list_ports.comports = old_ports
+        server._USB.update(old)
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in list(globals().items()):

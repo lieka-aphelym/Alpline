@@ -24,6 +24,15 @@
 // in mixed mode every 4th one is the spoken word "Climb".
 // Modes: 'mixed' (default: voice says the sentence once when the situation changes, then only the sound repeats),
 //        'sounds' (never speaks), 'voice' (sentences + the old plain beeps).
+//
+// Calm (default since the field test of 29 Nov 2026). The flights showed the 2.4 GHz link at LQ 99-100 % while the
+// model had the drone 18-25 m below the line of sight, 6 to 20 times a flight, and the sounds repeated every second
+// for nothing. So:
+//   - the signal goes through `tolerance` metres below the line of sight (default 20) before it counts as a shadow,
+//     and a live flight raises that by itself to the deepest point flown with a good link (`proven`);
+//   - while the real link is good (LQ >= 85 %), a shadow shows on screen only: no sound, no voice;
+//   - repeats are slower and stop after a few reminders; the same warning coming back within 20 s is not announced
+//     again, and "Clear" only follows a warning that was heard.
 import { createBatteryWatch } from '../battery/batwarn.js';
 
 const RANK = { ok: 0, link: 1, outside: 1.5, caution: 2, urgent: 3, blind: 4, lost: 5 };
@@ -32,8 +41,10 @@ const COLORS = { ok: '#1f6f4a', link: '#9a6b00', outside: '#3d4654', caution: '#
 export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
   // ceil(x, y): metres above the ground needed there to see the pilot (null = unknown). The live flight passes its
   // own (from the live pilot position); otherwise the scene's precomputed 3D shadows are used.
-  const cfg = { mode: 'mixed', lookahead: 5, margin: 5, climbRate: 12 };
+  const cfg = { mode: 'mixed', lookahead: 5, margin: 5, climbRate: 12, tolerance: 20, calm: true };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem('fpv3d:warn') || '{}')); } catch { /* private mode */ }
+  cfg.tolerance = Math.max(0, Math.min(80, +cfg.tolerance || 0));
+  cfg.calm = cfg.calm !== false;
   if (!['mixed', 'sounds', 'voice', 'off'].includes(cfg.mode)) cfg.mode = 'mixed';
   delete cfg.voice; delete cfg.beeps;                       // settings of the older version
   if (!Array.isArray(cfg.muted)) cfg.muted = [];
@@ -42,18 +53,23 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
   const BW = createBatteryWatch(cfg.bat || {});             // battery warnings (live telemetry): batwarn.js
   delete cfg.bat;
   let last = { level: 'ok' }, lastSpoke = 0, lastText = '', lastKind = '', active = false;
+  let proven = 0, lqAt = -1e9, lq = null, heard = false, lastClear = -1e9;
+  const announced = new Map();                     // kind -> when it was last heard (sound or voice)
 
   // ------------------------------------------------------------ model
   const ceil = ceilFn || ((x, y) => (S.vol?.ceilAt ? S.vol.ceilAt('los', x, y) : null));
   const ready = () => !!ceilFn || !!S.vol?.ceilAt;
+  const tol = () => Math.max(cfg.tolerance, proven);   // metres below the line of sight the signal still goes through
   function blindAt(x, y, z) {
     if (x < 0 || y < 0 || x > S.W || y > S.H) return null;
     const c = ceil(x, y);
     if (c == null) return null;
     const g = demHeight(x, y);
-    const need = g + Math.min(c, 1e4) - z;          // metres to climb to see the pilot again
-    return { blind: c > 0.5 && z - g < c, need, g, c };
+    const below = g + Math.min(c, 1e4) - z;         // metres below the line of sight to the pilot
+    const need = below - tol();                     // metres to climb to be back where the signal goes through
+    return { blind: c > 0.5 && need > 0, need, below, g, c };
   }
+  const linkGood = () => lq != null && lq >= 85 && performance.now() - lqAt < 6000;
   function pathCheck(s, vx, vy, vz, horizon) {
     let first = null, need = 0;
     for (let t = 0.25; t <= horizon + 1e-6; t += 0.25) {
@@ -93,7 +109,7 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
       const act = climb <= 60 ? `climb ${climb}` : rel != null ? turnOf(rel) : 'turn back';
       r = { level: 'blind', climb, clock: rel != null ? clockOf(rel) : null, action: cap(act),
         text: `No line of sight, ${act}`, short: cap(act),
-        detail: `${Math.round(now.need)} m below the line of sight` + (climb > 60 ? ' · too high to climb' : '') };
+        detail: `${Math.round(now.below)} m below the line of sight` + (climb > 60 ? ' · too high to climb' : '') };
     } else if (speed > 1.5 || Math.abs(s.vz) > 1) {
       const p = pathCheck(s, s.vx, s.vy, s.vz, L);
       if (p.first != null) {
@@ -110,6 +126,10 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
     if (s.lq != null && s.lq < 70 && RANK[r.level] < RANK.caution) {
       r = { level: s.lq < 50 ? 'urgent' : 'link', text: s.lq < 50 ? 'Signal weak, turn back' : 'Signal weak',
         short: s.lq < 50 ? 'Turn back' : 'Signal weak', action: s.lq < 50 ? 'Turn back' : 'Watch the signal', detail: `link quality ${s.lq}%` };
+    }
+    // calm: a predicted shadow while the real link is good is for the screen, not for the ears
+    if (cfg.calm && r.level !== 'ok' && !r.detail?.startsWith('link') && linkGood()) {
+      r.quiet = true; r.detail = `${r.detail} · real link good (LQ ${Math.round(lq)} %)`;
     }
     return r;
   }
@@ -169,8 +189,10 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
   let cueN = 0, climbN = 0;
   const BEEP = { caution: [900, () => tone(880, 0.09)], urgent: [300, () => tone(1320, 0.08)],
     blind: [650, () => { tone(1100, 0.08); tone(700, 0.1, 0.12); }], link: [1400, () => tone(600, 0.12)] };
+  let reps = 0;                                    // calm: repeats of the current warning
   function soundLoop(now) {
-    if (cfg.mode === 'off' || now < quietUntil) return;
+    if (cfg.mode === 'off' || now < quietUntil || last.quiet || last.unheard) return;
+    if (cfg.calm && reps >= 4 && now - cueT < 10000) return;   // a few reminders, then one every 10 s
     if (cfg.mode === 'voice') {                           // old behaviour: plain beeps, faster = closer
       const b = BEEP[last.level];
       if (b && !silent(cueOf(last)) && now - cueT >= b[0]) { cueT = now; b[1](); }
@@ -180,9 +202,10 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
     const climbing = names.some((n) => n === 'climb' || n === 'climb2');
     // climbing: the sweep repeats fast for as long as you still have to climb; with no line of sight the buzz
     // only comes every 3rd time so the climb stays easy to follow
-    const every = last.detail?.startsWith('link') ? 2000 : climbing ? CLIMB_EVERY[last.level] : EVERY[last.level];
+    const slow = cfg.calm ? 2 : 1;                   // calm: half as often
+    const every = slow * (last.detail?.startsWith('link') ? 2000 : climbing ? CLIMB_EVERY[last.level] : EVERY[last.level]);
     if (!every || now - cueT < every) return;
-    cueT = now;
+    cueT = now; reps++;
     // mixed mode: after three climb sounds the voice says "Climb", then the sounds go on (sweep, sweep, sweep, "Climb", ...)
     if (climbing && cfg.mode === 'mixed' && climbN >= 3 && 'speechSynthesis' in window) {
       climbN = 0; speechSynthesis.cancel(); say('Climb'); return;
@@ -215,8 +238,8 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
     if (!el) return;
     el.box.dataset.size = cfg.screen;
     el.box.classList.toggle('hidden', !active || cfg.screen === 'off' || (cfg.screen === 'compact' && r.level === 'ok'));
-    el.box.style.background = COLORS[r.level] || COLORS.ok;
-    el.title.textContent = r.level === 'urgent' && r.detail?.startsWith('link') ? 'SIGNAL VERY WEAK'
+    el.box.style.background = r.quiet ? COLORS.outside : COLORS[r.level] || COLORS.ok;
+    el.title.textContent = r.quiet ? 'PREDICTED SHADOW · LINK GOOD' : r.level === 'urgent' && r.detail?.startsWith('link') ? 'SIGNAL VERY WEAK'
       : { ok: 'Line of sight OK', link: 'SIGNAL WEAK', outside: 'OUTSIDE THE MAP', caution: 'BLIND ZONE AHEAD', urgent: 'BLIND ZONE CLOSE', blind: 'NO LINE OF SIGHT', lost: 'SIGNAL LOST' }[r.level];
     el.text.textContent = r.level === 'ok' ? r.detail : r.action || r.text;
     el.detail.textContent = r.level === 'ok' ? '' : r.detail || '';
@@ -229,15 +252,35 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
     /** s = { x, y, z (AMSL), vx, vy, vz, heading (deg from north), lq? } */
     update(s) {
       active = true;
-      const r = evaluate(s), now = performance.now();
+      const now = performance.now();
+      if (s.lq != null) {
+        lq = s.lq; lqAt = now;
+        // a good real link this far below the line of sight: the signal goes through that much here
+        if (s.lq >= 90 && ready()) {
+          const b = blindAt(s.x, s.y, s.z);
+          if (b && b.c > 0.5 && b.below > 0) proven = Math.min(60, Math.max(proven, Math.round(b.below)));
+        }
+      }
+      const r = evaluate(s);
       const rose = RANK[r.level] > RANK[last.level];
+      const loud = !r.quiet;
       if (r.level === 'ok' && RANK[last.level] >= RANK.caution) {
         lastKind = '';
-        if (cfg.mode === 'voice') { if (!muted('clear')) say('Clear', true); }
-        else if (cfg.mode !== 'off' && !muted('clear')) { if ('speechSynthesis' in window) speechSynthesis.cancel(); quietUntil = 0; play(['clear']); }
-      } else if (r.level !== 'ok') {
+        const sayClear = !cfg.calm || (heard && now - lastClear > 15000);
+        heard = false;
+        if (sayClear) {
+          lastClear = now;
+          if (cfg.mode === 'voice') { if (!muted('clear')) say('Clear', true); }
+          else if (cfg.mode !== 'off' && !muted('clear')) { if ('speechSynthesis' in window) speechSynthesis.cancel(); quietUntil = 0; play(['clear']); }
+        }
+      } else if (r.level !== 'ok' && loud) {
         const kind = `${r.level}:${(r.action || '').replace(/\d+/g, '#')}`;      // same situation, maybe another number
         const newKind = kind !== lastKind;
+        // calm: the same warning back within 20 s is on screen only (in and out of a shadow is not news)
+        if (cfg.calm && newKind && now - (announced.get(r.level) ?? -1e9) < 20000 && !r.detail?.startsWith('link')) r.unheard = true;
+        if (newKind) reps = 0;
+        if (r.unheard) { lastKind = kind; last = r; render(r); return r; }
+        if (rose || newKind) { announced.set(r.level, now); heard = true; }
         if (cfg.mode === 'voice') {
           // full sentence ("Blind zone ahead, climb 30") when the situation is new, only the action ("Climb 35") when it goes on
           const every = r.level === 'caution' || r.level === 'link' ? 8000 : 4000;
@@ -274,7 +317,12 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
       if (speaks() && !muted('lost')) setTimeout(() => say('Signal lost', true), 1300);
       render(last);
     },
-    stop() { active = false; last = { level: 'ok' }; render(last); if ('speechSynthesis' in window) speechSynthesis.cancel(); },
+    stop() {
+      active = false; last = { level: 'ok' }; render(last); if ('speechSynthesis' in window) speechSynthesis.cancel();
+      proven = 0; lq = null; heard = false; announced.clear(); reps = 0;      // the next flight learns again
+    },
+    /** metres below the line of sight the signal goes through now: the setting, or deeper when flown with a good link */
+    get tolerance() { return { set: cfg.tolerance, proven, used: tol() }; },
     unlock() { audio(); },
     /** play one command sound (sound board) */
     play(name) { play(SOUNDS[name] ? [name] : cueOf(name), true); },
