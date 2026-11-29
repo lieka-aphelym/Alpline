@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/mobile.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/pro.css">
+<link rel="stylesheet" href="css/field.css">
 <script src="/api/mode.js"></script>
 <script src="js/core/theme.js"></script>
 <script type="importmap">
@@ -302,6 +303,7 @@
         <label class="row">Speed <select id="liveSpeed"><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
       </div>
       <button id="liveConnect" class="primary lvWide">[connect]</button>
+      <button id="liveFieldBtn" class="lvWide" title="One screen for the field: radio, recording, GPS, battery, blackbox and the big figures">[field page]</button>
       <div class="lvNote">Radio: <b>SYS → Hardware → USB-VCP = Telemetry Mirror</b>, plug in as <b>USB Serial (VCP)</b>. Drone on and bound; connect while it is still on the ground.</div>
     </div>
     <div id="liveHint" class="summary small hidden"></div>
@@ -329,6 +331,12 @@
       <option value="voice">Voice + beeps</option>
       <option value="off">Off (screen only)</option>
     </select></label>
+    <label class="row"><input type="checkbox" id="warnCalm" checked> Calm: speak only when the real signal drops</label>
+    <div class="small muted">A shadow the model predicts shows on screen; sound and voice wait until the radio's link quality really falls
+      (under 85 %). On the field test the link stayed at 100 % in every predicted shadow.</div>
+    <label class="row small">The signal goes through <input id="warnTol" aria-label="Metres below the line of sight the signal still goes through" type="number" min="0" max="80" step="5" value="20" style="width:62px"> m below the line of sight</label>
+    <div class="small muted">Trees, a ridge's edge: 2.4 GHz control links go through some. 20 m held on the field test (the link was
+      perfect down to 18-25 m below). A live flight raises it by itself where the link stays good deeper.</div>
     <div class="small muted">Click a sound to hear it (stereo earbuds for left / right). Untick the ones you don't want: that warning then stays silent (screen only).</div>
     <div class="soundboard" id="warnBoard">
       <label><input type="checkbox" data-g="climb" checked> climb</label><span><button data-s="climb">[x1]</button><button data-s="climb2">[x2]</button></span>

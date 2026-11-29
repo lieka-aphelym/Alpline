@@ -4,6 +4,32 @@ What changed in each release of Alpline. Newest first.
 
 ## Unreleased
 
+- **Calmer warnings, and two kinds of them.** The field test's logs showed the radio link at 99-100 % in every
+  shadow the terrain model predicted (down to 18-25 m below the line of sight), while the sounds repeated every second.
+  - **Predicted** (the terrain model): the signal now goes through 20 m below the line of sight before it counts
+    (a setting; a live flight raises it by itself where the link stays good deeper). In the new **calm** mode, on by
+    default, a predicted shadow while the real link is good shows on screen only. Repeats are slower and stop after
+    a few reminders, the same warning back within 20 s is not announced again, and "clear" follows only a warning
+    that was heard. On the field test's flights this leaves 0 to 2 one-second shadows instead of 2 to 20.
+  - **Measured** (the radio's link statistics, several times a second): *link fading* when the link quality stays
+    under 90 % for 2 s or the SNR is low with the transmitter already at 250 mW or more, then *signal weak* and
+    *turn back* as before. Only the control link is measured: a DJI video link sends nothing to the radio.
+  - The field page shows both, one line each: *Predicted* and *Measured*.
+- **A field page for live flights.** After the field test (data too small, spread over several tabs, no telling
+  whether the radio was linked or the flight saved), a live flight now opens one screen around the 3D view:
+  - on top, the states in words, each with how fresh it is: radio (*linked*, last data 0.3 s ago), recording (points
+    written, file name), GPS (satellites, enough for a rescue or not), battery per cell, and the drone on USB with its
+    blackbox fill;
+  - on the right, six big readouts: distance, height, speed, flight time, control link, video line of sight;
+  - at the bottom, the warning in words, today's flights in this location (live log saved, blackbox in Alpline) and
+    big buttons: connect, end the flight and save, download the blackbox (F10, B).
+  The blackbox download shows in a large box there. [leave] goes back to the usual view; [field page] in the Fly tab
+  opens it again. Not on phones, which keep their layout.
+- **A smoother live flight.** With a GPS position only every few seconds (ELRS at a low telemetry ratio: 2.9 s on
+  the field test), the drone went straight on and then jumped to each new position. It now follows the turn the
+  last positions show and glides to the next one; the trail still goes through the real positions.
+- **A lighter 3D view on laptops.** During a live flight the view draws fewer pixels and at most 20 frames a second
+  while you are not moving it; anywhere, when frames stay slower than 25 a second, the resolution steps down.
 - **No more empty moment at start-up.** The installed app's first picture now stays until the launcher's window is
   on screen; between the two there used to be half a second to a second and a half with nothing, and the picture
   sometimes shrank to a small square just before it went. The window's title is right from the start too.

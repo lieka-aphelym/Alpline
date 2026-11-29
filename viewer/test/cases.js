@@ -8,6 +8,8 @@ import { linkBudget, rangeFor, presetIndex, presetKind, presetValues, PRESETS, f
 import { slugify, noEmoji } from '../js/view/rename.js';
 import { telName } from '../js/view/hud.js';
 import { createBatteryWatch } from '../js/battery/batwarn.js';
+import { turnRate, predict, glideLeft, GLIDE_MS } from '../js/drone/glide.js';
+import { createLinkWatch } from '../js/drone/linkwatch.js';
 
 // ------------------------------------------------------------ fakes
 // Terrain flat at 1000 m. The scene is 2000 x 2000 m. East of x = 1000 a hill blocks the view: no line of sight
@@ -53,10 +55,12 @@ const test = (name, fn) => CASES.push({ name, fn });
 function eq(a, b, what = '') { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); }
 function ok(c, what) { if (!c) throw new Error(what); }
 
+// the base model: no tolerance, not calm (the cases below check the geometry and the sounds as such);
+// the calm behaviour of the field test has its own cases further down
 function warner(mode = 'mixed', opts = {}) {
   const { S, demHeight } = fakeScene(opts);
   const w = createWarner({ S, demHeight, el: null });
-  w.cfg.mode = mode;
+  w.cfg.mode = mode; w.cfg.tolerance = opts.tolerance ?? 0; w.cfg.calm = opts.calm ?? false;
   return w;
 }
 
@@ -163,6 +167,69 @@ test('broken saved settings fall back to safe defaults', () => {
   eq([w.cfg.mode, w.cfg.muted, w.cfg.screen], ['mixed', [], 'full']);
 });
 
+// --- calm (default since the field test: the link held at LQ 100 % down to 18-25 m below the line of sight)
+function calmWarner() {
+  const { S, demHeight } = fakeScene();
+  const w = createWarner({ S, demHeight, el: null });       // defaults: tolerance 20 m, calm
+  w.cfg.mode = 'mixed';
+  return w;
+}
+test('calm: 10 m below the line of sight is fine (the signal goes through 20 m)', () => {
+  const w = calmWarner();
+  eq([w.cfg.tolerance, w.cfg.calm], [20, true]);
+  eq(w.evaluate(east(1100, 0.5, 20)).level, 'ok');          // needs 30 m there, flying at 20
+  eq(w.evaluate(east(1600, 0.5, 20)).level, 'blind');       // needs 200 m: far too deep
+});
+test('calm: a predicted shadow while the real link is good: screen only, no sound', (rec) => {
+  const w = calmWarner();
+  const r = w.update({ ...east(1600, 0.5, 20), lq: 100 });
+  eq([r.level, r.quiet], ['blind', true]); ok(/real link good/.test(r.detail), r.detail);
+  for (let i = 0; i < 20; i++) { rec.clock += 500; w.tick(rec.clock); }
+  eq(rec.spoken, []); eq(sounds(rec), []);
+});
+test('calm: the real link drops in the shadow: it speaks', (rec) => {
+  const w = calmWarner();
+  w.update({ ...east(1600, 0.5, 20), lq: 100 });
+  rec.clock += 1000;
+  const r = w.update({ ...east(1600, 0.5, 20), lq: 60 });
+  eq(r.quiet, undefined); ok(rec.spoken.length === 1 && /No line of sight/.test(rec.spoken[0]), rec.spoken.join(' | '));
+});
+test('calm: flown with a good link deeper than the setting, the signal is trusted that deep', () => {
+  const w = calmWarner();
+  eq(w.evaluate(east(1100, 0.5, 5)).level, 'blind');        // 25 m below, setting 20
+  w.update({ ...east(1100, 0.5, 5), lq: 95 });              // ... but the real link is fine there
+  eq(w.tolerance.used, 25); eq(w.evaluate(east(1100, 0.5, 5)).level, 'ok');
+  w.stop(); eq(w.tolerance.used, 20);                       // the next flight starts from the setting again
+});
+test('calm: in and out of the same shadow within 20 s is announced once, "clear" once', (rec) => {
+  const w = calmWarner();
+  w.update(east(1600, 0.5, 20)); rec.clock += 2000;        // simulator: no link quality, so it is heard
+  w.update(east(500, 0.5, 20)); rec.clock += 3000;         // clear
+  w.update(east(1600, 0.5, 20)); rec.clock += 2000;        // back in, 5 s later
+  w.update(east(500, 0.5, 20));
+  eq(rec.spoken.filter((t) => /No line of sight/.test(t)).length, 1);
+  eq(sounds(rec).filter((s) => s === 'clear').length, 1);
+});
+
+// --- measured set: the radio's link statistics (linkwatch.js)
+test('measured link: good, fading after 2 s under 90 %, weak, bad', () => {
+  const lw = createLinkWatch();
+  eq(lw.update({ lq: 100, snr: 10, rssi1: -77, rssi2: -81, tx_power: 10 }, 0).level, 'good');
+  eq(lw.update({ lq: 85, snr: 4 }, 1).level, 'good');          // one dip is not news
+  eq(lw.update({ lq: 84, snr: 4 }, 3.1).level, 'fading');
+  eq(lw.update({ lq: 65 }, 4).level, 'weak');
+  const b = lw.update({ lq: 40, snr: -4, tx_power: 500, down_lq: 30 }, 5);
+  eq(b.level, 'bad'); ok(/telemetry LQ 30/.test(b.detail), b.detail);
+  eq(lw.update({ lq: 100 }, 6).level, 'good');
+});
+test('measured link: low SNR only counts when the transmitter is out of power headroom', () => {
+  const lw = createLinkWatch();
+  eq(lw.update({ lq: 100, snr: 1, tx_power: 10 }, 0).level, 'good');   // the field test: SNR 1 dB at 10 mW, LQ 100 %
+  eq(lw.update({ lq: 100, snr: 2, tx_power: 250 }, 1).level, 'fading');
+  eq(lw.update(null, 2).level, 'none');
+  eq(lw.silent(4).level, 'lost');
+});
+
 // --- battery (live telemetry)
 const pack6 = (o = {}) => createBatteryWatch({ cells: 6, capacity: 1300, landPct: 80, low: 3.3, ...o });
 test('battery: cells from the first voltage (Betaflight rule) when no pack is chosen', () => {
@@ -247,6 +314,24 @@ test('radio: a digital system reaches the range its maker gives, and is recognis
 test('file names: clean ASCII, no emoji', () => {
   eq(slugify('Vol à Gruyères #2 🚁'), 'vol_a_gruyeres_2');
   eq(noEmoji('Col 🏔️  du Pillon'), 'Col du Pillon');
+});
+test('live drone between two GPS fixes: follows the turn, glides to the next fix', () => {
+  // 20 m/s heading north, then 2.9 s later heading east: a quarter turn, as the field test's 2.9 s telemetry had
+  const a = { t: 0, heading: 0, speed: 20 }, b = { t: 2.9, heading: 90, speed: 20 };
+  ok(Math.abs(turnRate(a, b) - 31.03) < 0.1, `turn ${turnRate(a, b)}`);
+  eq(turnRate({ ...a, heading: 350 }, { ...b, heading: 10 }) > 0, true, 'through north: a small right turn');
+  eq(turnRate({ ...a, speed: 1 }, b), 0, 'slow: no turn from a wandering heading');
+  eq(turnRate(a, { ...b, t: 20 }), 0, 'fixes too far apart');
+  eq(turnRate(a, { ...b, heading: 270, t: 1 }), -60, 'capped');
+  const c = { x: 0, y: 0, z: 100, heading: 0, speed: 20, vz: 1 };
+  const s = predict(c, 2, 0);
+  ok(Math.abs(s.x) < 1e-9 && Math.abs(s.y - 40) < 1e-9 && s.z === 102, 'straight on: 40 m north, 2 m up');
+  const q = predict(c, 3, 30);                            // 90 deg right at 30 deg/s: radius 20/(pi/6) = 38.2 m
+  ok(Math.abs(q.x - 38.2) < 0.1 && Math.abs(q.y - 38.2) < 0.1 && Math.abs(q.heading - 90) < 1e-9, `turn: ${q.x}, ${q.y}`);
+  const l = predict(c, 3, -30);
+  ok(Math.abs(l.x + 38.2) < 0.1 && Math.abs(l.y - 38.2) < 0.1, 'left turn mirrors it');
+  eq(glideLeft(0), 1); eq(glideLeft(GLIDE_MS), 0); eq(glideLeft(-5), 1); eq(glideLeft(5000), 0);
+  ok(Math.abs(glideLeft(GLIDE_MS / 2) - 0.5) < 1e-9, 'half way at half time');
 });
 test('info box: simulator columns hidden, known columns named', () => {
   eq(telName('RQly_%'), 'Control LQ|%'); eq(telName('LQ_sim_Video_5_8'), null); eq(telName('my_col'), 'my col');

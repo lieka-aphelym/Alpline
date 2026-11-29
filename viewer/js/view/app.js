@@ -18,6 +18,7 @@ import { loadBuildings } from './buildings.js';
 import { initProfile } from './profile.js';
 import { initLive } from '../drone/live.js';
 import { initBlackbox } from '../drone/blackbox.js';
+import { createFieldPage } from '../drone/fieldpage.js';
 import { readTerrain, TERRAIN_ENC } from './terrain_codec.js';
 import { createDroneMarker } from './marker.js';
 import { createPilotMarker, createRangeRings } from './pilotmark.js';
@@ -1135,11 +1136,27 @@ async function loadScene(name) {
     $('profClose').onclick = () => S.prof.show(false);
     S.prof.show(true);
   }
+  // the field page (F1b): one screen around the view during a live flight; not on a phone, which has its own layout
   try {
-    S.live = initLive({ S, scene3, camera, controls, toWorld, demHeight, signalHeight, onSaved: (file) => refreshTracks(file),
+    if (!PHONE) {
+      S.field = createFieldPage({ $, S,
+        onEnd: () => $('liveDisconnect').click(),
+        onConnect: () => {                          // no port picked yet: open the Fly settings where it is chosen
+          if ($('liveSrc').value === 'serial' && !$('livePort').value) {
+            document.body.classList.add('field-panel');
+            document.querySelector('.rail button[data-tab="fly"]')?.click();
+          } else $('liveConnect').click();
+        },
+        onBlackbox: () => $('bbGet')?.click() });
+      $('liveFieldBtn').onclick = () => S.field.enter();
+    } else $('liveFieldBtn').classList.add('hidden');
+  } catch (e) { console.warn('field page', e); S.field = null; }
+  try {
+    S.live = initLive({ S, scene3, camera, controls, toWorld, demHeight, signalHeight, field: S.field,
+      onSaved: async (file) => { await refreshTracks(file); S.field?.today(); },
       onStart: () => { if (S.playing) togglePlay(); } });
   } catch (e) { console.warn('live', e); }
-  try { initBlackbox({ S, $, onAdded: (file) => refreshTracks(file) }); } catch (e) { console.warn('blackbox', e); }
+  try { initBlackbox({ S, $, onAdded: async (file) => { await refreshTracks(file); S.field?.today(); } }); } catch (e) { console.warn('blackbox', e); }
   window.__alpline = { live: S.live };            // for the automated browser checks
   try { S.zones = await loadZones({ S, scene3, toWorld, demHeight }); } catch (e) { console.warn('geozones', e); S.zones = null; }
   if (S.zones) S.terrainMat.uniforms.uZones.value = S.zones.texture;
@@ -1179,9 +1196,40 @@ async function boot() {
   await loadScene(name);
 }
 
+// ------------------------------------------------------------------ lighter drawing when it matters
+// The field test's laptop (integrated graphics, high-DPI screen) drew 2400 x 1488 pixels at about 30 frames a second,
+// and a live flight keeps the picture redrawing all the time. During a live flight: fewer pixels (x1.25 instead of
+// x2) and at most 20 frames a second while nobody touches the view. Anywhere: when frames stay slower than 25 a
+// second, the resolution steps down (never below x1) until the window is reloaded.
+const BASE_DPR = Math.min(devicePixelRatio, PHONE ? 1.5 : LITE ? 1.25 : 2);
+const PERF = { live: false, cut: 0, gaps: [], lastRender: 0, rendered: false, lastUser: 0 };
+const LIVE_DPR = 1.25, LIVE_FRAME_MS = 50, SLOW_MS = 40;
+for (const ev of ['pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(ev, () => { PERF.lastUser = performance.now(); }, true);
+addEventListener('pointermove', (e) => { if (e.buttons) PERF.lastUser = performance.now(); }, true);
+function applyPixelRatio() {
+  const want = Math.max(1, Math.min(BASE_DPR, PERF.live ? LIVE_DPR : BASE_DPR) - PERF.cut * 0.25);
+  if (Math.abs(renderer.getPixelRatio() - want) > 1e-3) { renderer.setPixelRatio(want); fitRenderer(); }
+}
+function watchFrames(now) {                    // the gap after a drawn frame: how long the GPU took
+  if (PERF.rendered && !RENDER_ALWAYS) {
+    PERF.gaps.push(now - PERF.lastRender);
+    if (PERF.gaps.length >= 60) {
+      const med = PERF.gaps.sort((a, b) => a - b)[30];
+      PERF.gaps.length = 0;
+      if (med > SLOW_MS && renderer.getPixelRatio() > 1 && !document.hidden) {
+        PERF.cut++; applyPixelRatio();
+        console.info(`3D view: ${Math.round(1000 / med)} frames/s, resolution lowered to x${renderer.getPixelRatio()}`);
+      }
+    }
+  }
+  PERF.rendered = false;
+}
+S.perf = () => ({ pixelRatio: renderer.getPixelRatio(), cut: PERF.cut, live: PERF.live });
+
 let lastT = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(), dt = Math.min((now - lastT) / 1000, 0.1); lastT = now;
+  watchFrames(now);
   if (SIM.update(dt)) {                 // training-flight simulator owns camera + drone
     S.detail?.update(now);
     S.live?.tick(now);
@@ -1206,6 +1254,7 @@ renderer.setAnimationLoop(() => {
   updateArrows();
   CAM.update(dt);
   const liveOn = document.body.classList.contains('live-on');   // a live flight: its own drone, not the replayed one
+  if (liveOn !== PERF.live) { PERF.live = liveOn; applyPixelRatio(); }
   if (S.drone) S.drone.visible = !liveOn && CAM.mode() !== 'drone' && (!!S.track || document.body.classList.contains('sim-on'));   // don't sit inside the marker
   if (S.beam && liveOn !== !!S.beamOffForLive) { S.beamOffForLive = liveOn; S.beam.visible = !liveOn && !!S.track; }
   if (S.drone && S.track) replayMarker(now);
@@ -1216,8 +1265,13 @@ renderer.setAnimationLoop(() => {
   S.live?.tick(now);
   // draw only when needed: camera moved, playback, recent UI/data change
   const camMoved = _lastCamPos.distanceToSquared(camera.position) > 1e-6 || 1 - Math.abs(_lastCamQuat.dot(camera.quaternion)) > 1e-9;
-  if (RENDER_ALWAYS || orbitMoved || camMoved || S.playing || V.drivesClock() || now < renderUntil) {
+  const want = RENDER_ALWAYS || orbitMoved || camMoved || S.playing || V.drivesClock() || now < renderUntil;
+  // live flight, nobody touching the view and the camera still: 20 frames a second are enough for the drone alone.
+  // A camera that follows the drone moves the whole picture: that is drawn at full rate, or it judders.
+  const capped = liveOn && !RENDER_ALWAYS && !orbitMoved && !camMoved && now - PERF.lastUser > 400 && now - PERF.lastRender < LIVE_FRAME_MS;
+  if (want && !capped) {
     renderer.render(scene3, camera);
+    PERF.rendered = true; PERF.lastRender = now;
     _lastCamPos.copy(camera.position); _lastCamQuat.copy(camera.quaternion);
     S.frames = (S.frames || 0) + 1;
   }
