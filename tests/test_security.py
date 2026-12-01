@@ -4,6 +4,7 @@ The server runs on this computer; the risks are (1) a website open in your brows
 (2) another device on the Wi-Fi when sharing with the phone, (3) a request reaching files outside the pages."""
 import http.client
 import json
+import os
 import socketserver
 import sys
 import threading
@@ -269,7 +270,9 @@ def test_names_from_requests_stay_in_their_folders():
     from fpv3d.server import inside
     base = _TMP / "scenes"
     assert inside(base, "a/b.json") == (base / "a" / "b.json").resolve()
-    for bad in ("../x", "C:/Windows/win.ini", "/etc/passwd", "a/../../x"):
+    # an absolute path of this system; on Linux "C:/..." is only an odd folder name inside the base, which is fine
+    outside = ("../x", "/etc/passwd", "a/../../x") + (("C:/Windows/win.ini",) if os.name == "nt" else ())
+    for bad in outside:
         assert inside(base, bad) is None, bad
     for bad in ("../x", "C:/x", "a/b", "", "x" * 100):
         with pytest.raises(ValueError):

@@ -631,7 +631,10 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
                     jpg = viewdata.ortho_window(sd, cache_dir, float(q["x0"]), float(q["y0"]), float(q["x1"]), float(q["y1"]),
                                                 int(q.get("px", 2048)))
                     if jpg is None:
-                        return self._json(dict(error="no sharp photo here"), 404)
+                        self.send_response(204)            # no sharp photo here: the page keeps the overview photo
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
                     return self._bin(jpg, "image/jpeg")
                 if u.path == "/api/live/state":
                     from .live import LINK
@@ -948,7 +951,7 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
             threading.Thread(target=run_build, args=(jid, args), daemon=True).start()
             return self._json(dict(job=jid))
 
-        def _post_blackbox(self, b, u):   # flights tab: [download from the drone]
+        def _post_blackbox(self, b, u):   # Review / field page: Blackbox (USB)
             from .live import LINK
             if busy_job():
                 return self._json(dict(error=f"another job is running ({busy_job()['name']}): wait for it to finish"), 409)

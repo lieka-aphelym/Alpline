@@ -267,3 +267,8 @@
   .places .stepsbox { padding: 0 12px 12px; }
   .buildbar { padding: 12px; max-height: 50%; }
 }
+
+/* a finger needs about 44 px: the search, the filter and the layer box on a touch screen */
+@media (pointer: coarse) {
+  .places #search, .places #locFilter, .places #lyrBase, .places #lyrZones, .places #lyrCache { min-height: 44px; }
+}

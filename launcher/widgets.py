@@ -38,6 +38,8 @@ class Btn(tk.Button):
         bg, fg, edge = {"primary": (ACC, "#000", ACC), "danger": (BG2, BAD, BAD)}.get(self.kind, (BG2, FG, RULE2))
         if off:
             bg, edge = BG2, RULE
+            if not str(self["text"]).strip():          # an emptied button (nothing to do now) leaves no box behind
+                bg = edge = self.master.cget("bg")
         hover = ACC if self.kind == "primary" else BAD if self.kind == "danger" else BG3
         super().configure(bg=bg, fg=fg, activebackground=bg if off else hover,
                           activeforeground="#000" if self.kind == "primary" else "#fff" if self.kind == "danger" else FG,

@@ -49,9 +49,6 @@ class Point:
         e, n = project(self.lat, self.lon, crs)
         return float(e), float(n)
 
-    def lv95(self):
-        return self.en(LV95)
-
 
 @dataclass
 class Link:

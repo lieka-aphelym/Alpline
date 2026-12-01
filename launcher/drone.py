@@ -22,7 +22,7 @@ class DronePage:
 
     # ------------------------------------------------------------ drone page (USB)
     BB_INTRO = (f"Plug the drone in with its USB cable (no battery needed). {APP_NAME} finds a Betaflight flight controller "
-                "by itself and can copy its blackbox: every flight with GPS is added to the location where it took off. "
+                "by itself and can copy its blackbox: every flight with GPS is added to the place where it took off. "
                 "Close Betaflight Configurator first (it holds the port).")
 
     def build_drone_page(self, parent):
@@ -43,7 +43,7 @@ class DronePage:
         bg = parent.cget("bg")
         self.bb_here_cb = tk.Checkbutton(parent, variable=self.bb_here, font=SANS, fg=FG, bg=bg, selectcolor=BG2,
                                          activebackground=bg, activeforeground=FG, bd=0, highlightthickness=0, anchor="w")
-        Tip(self.bb_here_cb, "Off: each flight goes to the location whose map contains its take-off point.")
+        Tip(self.bb_here_cb, "Off: each flight goes to the place whose map contains its take-off point.")
         return self.bb_here_cb
 
     def _bb_logbox(self, parent, height):
@@ -85,7 +85,7 @@ class DronePage:
         self.live_btn = self.button(row, "●  FLY LIVE IN 3D", self.open_live)
         self.live_btn.configure(font=(MONO_F, 12, "bold"), padx=S(18), pady=S(8))
         self.live_btn.pack(side="left", padx=(S(10), 0))
-        Tip(self.live_btn, "Opens the selected location on the fly tab: pick the radio's port there and connect.")
+        Tip(self.live_btn, "Opens the selected place in 2 Fly: pick the radio's port there and connect.")
         r = card(0, 1, "RADIO ON USB")
         self.radio_lab = FitLabel(r, font=(MONO_F, 11, "bold"), fg=FG2, bg=BG2)
         self.radio_lab.pack(fill="x")
@@ -222,7 +222,7 @@ class DronePage:
                               text=self.bb_labels[0] if running else self.bb_labels[1])
         cur = self.map.current() if hasattr(self, "map") else None
         self.bb_here_cb.configure(text=f"add every flight to {cur.get('title') or cur['name']}" if cur
-                                  else "add every flight to the selected location",
+                                  else "add every flight to the selected place",
                                   state="normal" if cur else "disabled")
         if radios:
             r = radios[0]

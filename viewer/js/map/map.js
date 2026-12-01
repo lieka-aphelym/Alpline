@@ -535,7 +535,7 @@ function showCost(crs, total, nLod, nRaw, kind, res, extra = '') {
   const toDl = total - nLod - nRaw;
   const mb = kind === 'dsm' ? 30 : res < 2 ? 25 : 1.5;   // rough MB per raw tile
   $('oDl').textContent = !toDl ? 'nothing' : isSwiss(crs) ? `~${Math.round(toDl * mb)} MB` : `${toDl} km²`;
-  $('oReady').textContent = `${nLod + nRaw} of ${total} km²`;
+  $('oReady').textContent = `${nLod + nRaw} / ${total}`;          // km², like the figure beside it
   $('oTiles').innerHTML = `${total} km², <b>${nLod}</b> ready${nRaw ? `, ${nRaw} downloaded earlier` : ''}. ${downloadText(crs, toDl, kind, res)}${extra}`;
 }
 

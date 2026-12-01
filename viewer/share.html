@@ -43,7 +43,7 @@
     <li>The first time, Windows may ask whether Python may use the network: allow it. If the phone can't connect, the launcher's phone check fixes the Windows firewall; McAfee or a VPN may need an exception too.</li>
     <li><b>Install the app</b>: on the phone, Chrome menu → <b>Install app</b> (or <i>Add to Home screen</i>). Alpline then opens full screen from its own icon, without the browser bar. A real app install needs the secure page (step 3); without it you get a plain shortcut. The computer still runs Alpline: the app connects to it.</li>
   </ol>
-  <p class="muted small">The phone can look, fly the simulator, follow live telemetry and build locations. Deleting and renaming only work on this computer. The radio stays plugged into the computer for live flights. The certificate is made by this PC for this PC only.</p>
+  <p class="muted small">The phone can look, fly the simulator, follow live telemetry and build places. Deleting and renaming only work on this computer. The radio stays plugged into the computer for live flights. The certificate is made by this PC for this PC only.</p>
 </main>
 <script>
 (async () => {
@@ -51,6 +51,7 @@
   let d = null;
   try { d = await (await fetch('/api/share')).json(); } catch { /* not served by Alpline */ }
   if (!d || !d.shared || !d.urls.length) {
+    document.getElementById('caStep').remove();          // no address to give while sharing is off
     out.innerHTML = `<p class="off">Sharing with the phone is <b>off</b>. In the launcher, click <b>[phone]</b> (or start with <code>python -m fpv3d serve --lan</code>), then reload this page.</p>`;
     return;
   }
@@ -63,7 +64,7 @@
         ${d.pin ? `<div class="alt" style="font-size:18px;margin-top:10px">PIN <b style="color:var(--t-fg);letter-spacing:3px">${d.pin}</b></div>` : ''}
         ${d.https ? '' : '<div class="alt off" style="margin-top:8px"><b>Not encrypted (plain http):</b> the PIN crosses the Wi-Fi in clear. Fine on your own hotspot; on a shared Wi-Fi anyone could read it. The secure page needs the <i>cryptography</i> library (the launcher offers to install it).</div>'}
         ${others.length ? `<div class="alt">other addresses of this computer (other networks):<br>${others.join('<br>')}</div>` : ''}
-        <div class="alt">locations map: ${main}map.html</div></div></div>`;
+        <div class="alt">places page: ${main}map.html</div></div></div>`;
   const ca = main.replace(/\/viewer\/$/, '/api/ca.crt');
   if (d.https) document.getElementById('caUrl').textContent = ca; else document.getElementById('caStep').remove();
   // a certificate made before it was limited to local addresses: offer a new one (the phone installs it again)

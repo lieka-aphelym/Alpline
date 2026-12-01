@@ -199,23 +199,6 @@ class Swisstopo(sources.TerrainSource):
 SOURCE = sources.register(Swisstopo())
 
 
-def fetch_tiles(kind: str, grid: Grid, gsd: float, cache_root: Path) -> List[Path]:
-    """Download (or reuse cached) tiles of `kind` ('dtm' | 'dsm' | 'ortho') covering grid."""
-    coll = COLLECTIONS[kind]
-    print(f"  querying {coll} ...", file=sys.stderr)
-    items = latest_per_tile(stac_items(coll, grid.wgs84_bbox(pad_m=10)))
-    if not items:
-        raise RuntimeError(f"no {coll} tiles found here - is the area inside Switzerland?")
-    paths = []
-    for _key, it in sorted(items.items()):
-        asset = pick_asset(it, gsd)
-        if asset is None:
-            continue
-        paths.append(download(asset["href"], cache_root / coll))
-    print(f"  {len(paths)} tile(s) for {kind}", file=sys.stderr)
-    return paths
-
-
 def mosaic(paths: List[Path], grid: Grid, bands: int = 1, dtype=np.float32,
            resampling=Resampling.average) -> np.ndarray:
     """Reproject/resample a set of GeoTIFFs onto `grid`. Returns (bands, rows, cols)."""
