@@ -234,4 +234,21 @@ def resolve_altitude_amsl(track: Track, ground_at_points: np.ndarray, mode: str 
         alt = alt + float(ground_at_points[0])
     elif mode == "agl":
         alt = alt + ground_at_points
+    else:
+        alt = _armed_heights(alt, ground_at_points)
     return alt + offset_m
+
+
+def _armed_heights(alt: np.ndarray, ground: np.ndarray) -> np.ndarray:
+    """Betaflight's radio telemetry sends the GPS altitude above sea level while disarmed, but the height above the
+    arming point while armed. The live page knows this (viewer/js/drone/live.js, same 100 m rule); a saved live log
+    did not, and the field test's flights were drawn some 650 m under the ground. A stretch of points far below the
+    terrain is that height: add the ground where the stretch began, as the page does."""
+    alt = alt.copy()
+    low = alt < ground - 100
+    base = None
+    for i in np.flatnonzero(low):
+        if i == 0 or not low[i - 1]:                     # a new armed stretch: it took off from here
+            base = float(ground[i - 1] if i else ground[i])
+        alt[i] += base
+    return alt

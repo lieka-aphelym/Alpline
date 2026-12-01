@@ -225,7 +225,18 @@ def flights_in(path: Path):
             ix = [names.index(k) for k in need] if gps else None
             col = BlackboxCollector(names)
             last = None
-            for fr in p.frames():                # ONE walk over the frames: GPS positions and the battery together
+            frames = p.frames()
+            while True:                          # ONE walk over the frames: GPS positions and the battery together
+                try:
+                    fr = next(frames)
+                except StopIteration:
+                    break
+                except Exception as ex:          # noqa: BLE001
+                    # The log stops in the middle of a frame: the flash was full (a 15 min flight filled 16 MB on
+                    # the field test) or the power went. Everything before it is good: keep it.
+                    log(f"log {idx}: ends in the middle of a frame (memory full?): kept up to there "
+                        f"({ex.__class__.__name__})")
+                    break
                 d = fr.data
                 col.add(d)
                 if not gps:
