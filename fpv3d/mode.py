@@ -18,6 +18,3 @@ def current() -> str:
 def set_mode(m: str) -> None:
     os.environ["FPV3D_MODE"] = m if m in MODES else "full"
 
-
-def is_lite() -> bool:
-    return current() == "lite"

@@ -135,10 +135,10 @@ class ServerMixin:
         if self.server_alive():
             note = "" if self.running_mode == self.mode.get() else f" →{self.mode.get()}"
             self.server_pill.set(f"running {self.running_mode}{note}", OK)
-            self.stop_btn.configure(state="normal")
+            self.stop_btn.configure(state="normal", text="[stop]")
         else:
             self.server_pill.set(f"off ({self.mode.get()})", None)
-            self.stop_btn.configure(state="disabled")
+            self.stop_btn.configure(state="disabled", text="")      # nothing to stop: no greyed [stop]
         if hasattr(self, "phone_cell"):
             self.phone_cell.set("sharing" if sharing else "on, idle" if on else "off", OK if sharing else None)
 

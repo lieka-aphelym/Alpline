@@ -28,8 +28,8 @@
      tabs mixed settings with actions and "Fly" and "Follow" each meant several things -->
 <header id="topbar">
   <h1>Alpline <small class="by">by lieka</small> <small class="lite">lite</small></h1>
-  <label class="vh" for="scenePick">Location</label>
-  <select id="scenePick" title="Location"></select>
+  <label class="vh" for="scenePick">Place</label>
+  <select id="scenePick" title="Place"></select>
   <span id="topCoords" class="coords"></span>
   <span class="grow"></span>
   <nav id="modes" aria-label="Modes">
@@ -163,7 +163,7 @@
     </div>
     <div id="lvPilot" class="lvPilot"><div id="lvPilotTxt" class="tx"></div>
       <div class="row btns"><button id="lvPilotMe" class="btn" title="Use this device's GPS (the phone at the field)">My position</button><button id="lvPilotPick" class="btn" title="Then click the ground where you stand">Pick on the map</button><button id="lvPilotLoc" class="btn">Location's point</button></div>
-      <button id="lvPilotSave" class="btn hidden" title="Rebuilds the coloured shadow maps from here: do it at home, it takes a while">Save as this location's pilot</button>
+      <button id="lvPilotSave" class="btn hidden" title="Rebuilds the coloured shadow maps from here: do it at home, it takes a while">Save as this place's pilot</button>
       <div id="livePilotText" class="tx"></div></div>
     <div id="liveConnBar" class="lvConn hidden"><span id="liveConnTxt"></span><span class="row btns"><button id="liveEndAll" class="btn danger hidden" title="Stops the radio link for every screen">End the flight</button><button id="liveDisconnect" class="btn danger">Disconnect</button></span></div>
     <details class="card fold"><summary>All values <em>link, battery, mode</em></summary><div id="liveVals" class="livevals"></div></details>
@@ -183,10 +183,10 @@
     <div class="frow"><label class="vh" for="flKind">Kind of flight</label>
       <select id="flKind"><option value="">All kinds</option><option value="live">Live logs</option><option value="blackbox">Blackbox</option><option value="sim">Training</option><option value="log">Other logs</option></select></div>
     <select id="trackPick" aria-label="Flight" class="vh"></select>
-    <div id="flightList" role="listbox" aria-label="Flights of this location"></div>
+    <div id="flightList" role="listbox" aria-label="Flights of this place"></div>
     <div class="bbBox">
       <button id="bbGet" class="btn usb" title="Plug the drone in with its USB cable (no battery needed), then click">Blackbox (USB)</button>
-      <label class="row"><input type="checkbox" id="bbHere"> Add every flight to this location</label>
+      <label class="row"><input type="checkbox" id="bbHere"> Add every flight to this place</label>
       <div id="bbLog" class="bbLog tx hidden" role="status"></div>
       <details class="help"><summary>How the blackbox download works</summary><p>For Betaflight drones that log to the
         onboard flash or an SD card (F4, G4, F7, H7 boards). Close Betaflight Configurator first. Alpline finds the drone,
@@ -285,7 +285,7 @@
     <button type="button" data-set="map">Map and 3D <small id="setMapSum"></small></button>
     <button type="button" data-set="phone">Phone <small>sharing</small></button>
     <button type="button" data-set="look">Look <small id="setLookSum"></small></button>
-    <button type="button" data-set="files">Files and this location <small id="setFilesSum"></small></button>
+    <button type="button" data-set="files">Files and this place <small id="setFilesSum"></small></button>
   </nav>
   <div id="setBody">
     <section data-set="warnings">
@@ -465,12 +465,12 @@
     </section>
 
     <section data-set="files">
-      <div class="mhead"><h2>Files and this location</h2></div>
-      <div class="set"><div><b>This location</b><p class="tx" id="locNameShow"></p></div>
+      <div class="mhead"><h2>Files and this place</h2></div>
+      <div class="set"><div><b>This place</b><p class="tx" id="locNameShow"></p></div>
         <div class="stack">
-          <div class="row btns"><button id="locRenBtn" class="btn" title="Rename this location">Rename</button><button id="locDelBtn" class="btn quiet" title="Delete this location (restorable)">Delete</button></div>
+          <div class="row btns"><button id="locRenBtn" class="btn" title="Rename this place">Rename</button><button id="locDelBtn" class="btn quiet" title="Delete this place (restorable)">Delete</button></div>
           <div id="locDel" class="renbox hidden">
-            <p class="tx">Delete this location? Its file, 3D scene and training flights move to the <code>deleted/</code> folder; you can restore them from the map page.</p>
+            <p class="tx">Delete this place? Its file, 3D scene and training flights move to the <code>deleted/</code> folder; you can restore them from the places page.</p>
             <div class="row"><button id="locDelOk" class="btn danger">Delete</button><button id="locDelCancel" class="btn">Cancel</button><span id="locDelMsg" class="tx" role="status"></span></div>
           </div>
           <div id="locRen" class="renbox hidden">

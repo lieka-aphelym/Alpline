@@ -27,6 +27,11 @@ What changed in each release of Alpline. Newest first.
   (flights without a battery pack, zones to refresh). The terminal look draws the place as amber contour lines of its
   bare ground with the video's reach, instead of a blurred block picture. The launcher takes the colours of the
   viewer, its "Map" page is now **Places**, and no "·" separates words any more.
+- **Finishing touches.** Review's playback bar keeps its buttons whole (its legend moves under them on narrower
+  screens), the packs page's advice column is readable, a missing value no longer shows a unit, scenes without a sharp
+  photo no longer log an error, the share page hides the certificate step while sharing is off, the launcher shows
+  *[stop]* only when the server runs, place titles read the same on every page ("001 AMC"), and "place" replaces
+  "location" in the interface. Bigger frictions still open are listed in `docs/polish-2026-12-01.md`.
 - **The field page on the phone.** A phone that follows the computer's flight now gets the field page too, as one
   column held upright (the four states, the view, distance, height, time and link, the warning, one button) and as
   the wide page's layout when turned on its side (view on the left, six readouts on the right). Turning the phone

@@ -353,7 +353,7 @@ def _remember(seen, seen_file, fp, name=""):
 
 # ---------------------------------------------------------------- the whole thing
 def run(port=None, file=None, location=None, scenes=None, timeout=60, skip=()):
-    """Find the drone, copy, read, add. Prints one line per step (shown live on the viewer's flights tab)."""
+    """Find the drone, copy, read, add. Prints one line per step (shown live in the viewer's Review column or field page)."""
     stamp = time.strftime("%Y-%m-%d_%H%M")
     dest = ROOT / "logs" / "blackbox" / stamp
     if file:

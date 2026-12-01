@@ -1,4 +1,4 @@
-// Flights tab: [download from the drone]. Starts `fpv3d blackbox` on the server (POST /api/blackbox) and shows its
+// Review (and the field page): Blackbox (USB). Starts `fpv3d blackbox` on the server (POST /api/blackbox) and shows its
 // progress lines; flights added to this location are loaded right away, others get a link to their location.
 import { esc } from '../core/esc.js';
 import { askPacks } from '../battery/battery.js';
@@ -16,7 +16,7 @@ export function initBlackbox({ S, $, onAdded }) {
     box.scrollTop = box.scrollHeight;
   };
   btn.onclick = async () => {
-    box = S.field?.bbBox() || $('bbLog');         // the field page shows it large; the Flights tab otherwise
+    box = S.field?.bbBox() || $('bbLog');         // the field page shows it large; the Review column otherwise
     btn.disabled = true; window.alpBusy?.(true);
     show(['starting…'], 'running');
     try {

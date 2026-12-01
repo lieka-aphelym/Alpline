@@ -295,8 +295,12 @@ body:not([data-mode="review"]) #timeline, body:not([data-mode="review"]) #tlShow
 .tlLegend { display: flex; gap: 14px; flex-wrap: nowrap; font: 600 var(--fs1)/1 var(--cond); letter-spacing: .08em; text-transform: uppercase; color: var(--t-fg2);
   white-space: nowrap; }
 .tlLegend span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
-@media (max-width: 1279px) { .tlLegend { display: none; } }
-#timeline button, #timeline select { min-height: 40px !important; }
+#timeline button, #timeline select { min-height: 40px !important; flex: none; }
+#timeline #clock { min-width: 0; flex: none; }
+/* the legend sits in the bar only when the view is wide enough; otherwise on its own line under the controls */
+#timeline { flex-wrap: wrap; row-gap: 4px !important; }
+@media (max-width: 1699px) { #timeline .tlLegend { order: 9; flex-basis: 100%; padding: 0 0 4px 8px; } }
+@media (max-width: 999px) { .tlLegend { display: none; } }
 
 /* ---------------------------------------------------------------- SETTINGS: one page, a list of sections on the left */
 #settings { position: fixed; top: var(--tb); left: 0; right: 0; bottom: 0; z-index: 8; display: flex; background: var(--t-bg); color: var(--t-fg); }

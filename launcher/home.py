@@ -22,7 +22,7 @@ from tkinter import font as tkfont
 from fpv3d import paths
 from fpv3d.locations import DATE_IN_NAME
 
-from .common import is_sim, split_name
+from .common import is_sim, place_title, split_name
 from .style import ACC, BG, BG2, COND, FG, FG2, GREY, MONO, MONO_F, MONO_S, OK, RULE, S, TERMINAL, WARN
 
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
@@ -36,14 +36,14 @@ def short_iso(day) -> str:
     return f"{d} {MONTHS[m - 1]}" if y == time.localtime().tm_year else f"{MONTHS[m - 1]} {y}"
 
 
-def place_title(l) -> str:
-    """A place's words without its number: a title that repeats the file name ('001_AMC') reads 'AMC'."""
-    num, rest = split_name(l["name"])
-    t = (l.get("title") or rest).strip()
-    if num and t.lower().startswith(num + "_"):
-        t = t[len(num) + 1:]
-    return t.replace("_", " ")
 
+def fit_text(text: str, font, width: int) -> str:
+    """The text, cut with an ellipsis so it fits in `width` pixels of this font."""
+    if font.measure(text) <= width:
+        return text
+    while text and font.measure(text + "…") > width:
+        text = text[:-1]
+    return text.rstrip() + "…"
 
 def scene_facts(name: str) -> dict:
     """What the home page says about a built place, read from its scene.json (empty when not built)."""
@@ -366,7 +366,7 @@ class Home:
         num, rest = split_name(l["name"])
         brief = l.get("brief") or {}
         y = S(36)
-        bits = [f"#{num}"] if num else []
+        bits = []
         bits.append(f"BUILT {short_iso(brief.get('built'))} {(brief.get('built') or '')[11:16]}".strip() if l.get("built") else "NOT BUILT YET")
         if brief.get("last_flown"):
             bits.append(f"LAST FLOWN {short_iso(brief['last_flown'])}".upper())
@@ -418,8 +418,9 @@ class Home:
                 cv.create_image(x, top, image=img, anchor="nw", tags=tag)
             cv.create_rectangle(x, base - S(46), x + cw2, base, fill=BG, stipple="gray50", width=0, tags=tag)
             num, rest = split_name(l["name"])
-            cv.create_text(x + S(8), base - S(40), anchor="nw", fill=FG, font=(COND[0], 11),
-                           text=f"{num} {place_title(l)}".strip().upper()[:24], tags=tag)
+            card_f = tkfont.Font(family=COND[0], size=11)
+            cv.create_text(x + S(8), base - S(40), anchor="nw", fill=FG, font=card_f,
+                           text=fit_text(f"{num} {place_title(l)}".strip().upper(), card_f, cw2 - S(16)), tags=tag)
             what = self.flights(l) if l.get("built") else "not built"
             days = zone_days(l.get("brief"))
             old = l.get("built") and days is not None and days > 7
@@ -537,13 +538,13 @@ class Home:
         facts = scene_facts(cur["name"]) if cur.get("built") else {}
         b = cur.get("brief") or {}
         if facts:
-            k = round((facts.get("seen30") or 0) * 10)
+            k = round((facts.get("seen30") or 0) * 6)
             zw, _ = zone_words(b)
             self.facts.configure(text=(
-                f"pilot      {facts['ground']:.0f} m\n"
+                f"pilot at   {facts['ground']:.0f} m\n"
                 f"area       {facts['width_km']:.1f} × {facts['height_km']:.1f} km at {facts['res']:g} m\n"
                 f"video      {facts['range_km']:.1f} km\n"
-                + (f"in sight   {'█' * k}{'░' * (10 - k)} {facts['seen30'] * 100:.0f} % at 30 m\n" if facts.get("seen30") is not None else "")
+                + (f"in sight   {'█' * k}{'░' * (6 - k)} {facts['seen30'] * 100:.0f} % at 30 m\n" if facts.get("seen30") is not None else "")
                 + f"zones      {zw}\n"
                 f"buildings  {facts.get('buildings') or 0}\n"
                 f"flights    {b.get('flights', 0)}" + (f"   last {short_iso(b['last_flown'])}" if b.get("last_flown") else "") + "\n"
@@ -582,7 +583,7 @@ class Home:
         if px is not None and py is not None:
             x, y = px * scale, (H - py) * scale
             r = (f.get("range_km") or 0) * 1000 * scale
-            if r > 4:
+            if 4 < r < min(pw, ph) / 2:              # a ring wider than the map only left dots outside it
                 cv.create_oval(x - r, y - r, x + r, y + r, outline=ACC, dash=(2, 4))
             cv.create_rectangle(x - S(8), y - S(9), x + S(8), y + S(9), fill=ACC, outline=BG)
             cv.create_text(x, y, text="X", fill=BG, font=(MONO_F, 10, "bold"))

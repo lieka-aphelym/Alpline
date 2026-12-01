@@ -11,7 +11,7 @@ import tkinter.font as tkfont
 from tkinter import ttk
 from typing import TYPE_CHECKING
 
-from .common import APP, ROOT, fmt_dur, short_day, split_name, unexpected
+from .common import APP, ROOT, fmt_dur, place_title, short_day, split_name, unexpected
 from .style import ACC, BG, BG2, BG3, FG, FG2, GREY, MONO, MONO_B, MONO_F, MONO_S, RULE, RULE2, S, SANS
 from .widgets import FitLabel, LogoAnim, Tip
 
@@ -27,7 +27,7 @@ class Table:
         self.box = tk.Frame(parent, bg=RULE, padx=1, pady=1)
         self.tv = ttk.Treeview(self.box, style="L.Treeview", columns=("num", "name", "real", "sim"), show="headings",
                                height=8, selectmode="browse")
-        for c, label, w, anchor in (("num", "#", 40, "w"), ("name", "LOCATION", 150, "w"),
+        for c, label, w, anchor in (("num", "#", 40, "w"), ("name", "PLACE", 150, "w"),
                                     ("real", "REAL", 46, "e"), ("sim", "SIM", 42, "e")):
             self.tv.heading(c, text=label, anchor=anchor)
             self.tv.column(c, width=S(w), minwidth=S(w if c != "name" else 60), anchor=anchor, stretch=c == "name")
@@ -57,7 +57,7 @@ class Table:
         self.tv.delete(*self.tv.get_children())
         for l in self.locs:
             num, rest = split_name(l["name"])
-            title = l.get("title") or rest
+            title = place_title(l)
             if q and q not in f"{l['name']} {title}".lower():
                 continue
             st = l.get("stats") or {}
@@ -116,7 +116,7 @@ class Card:
         close = tk.Button(top, text="×", command=lambda: app.select(None), font=(MONO_F, 11, "bold"), relief="flat", bd=0,
                           cursor="hand2", bg=BG, fg=FG2, activebackground=BG3, activeforeground=FG, padx=S(4), pady=0)
         close.pack(side="right")
-        Tip(close, "Close: no location selected (Esc, or click an empty spot on the map)")
+        Tip(close, "Close: no place selected (Esc, or click an empty spot on the map)")
         self.title = FitLabel(top, font=MONO_B, fg=FG, bg=BG); self.title.pack(side="left", fill="x", expand=True)
         self.info = FitLabel(inner, font=MONO_S, fg=FG2, bg=BG); self.info.pack(fill="x", pady=(S(3), 0))
         self.stats = FitLabel(inner, font=MONO_S, fg=FG2, bg=BG); self.stats.pack(fill="x", pady=(S(1), S(8)))
@@ -125,17 +125,17 @@ class Card:
         self.open_btn.pack(side="left")
         self.fly_btn = app.button(row, "[fly]", app.open_live)
         self.fly_btn.pack(side="left", padx=(S(6), 0))
-        Tip(self.fly_btn, "Open this location on the fly tab: training flight, or live flight with the radio.")
+        Tip(self.fly_btn, "Open this place in 2 Fly: training flight, or live flight with the radio.")
 
     def show(self, l):
         if not l:
-            self.title.set("no location selected")
+            self.title.set("no place selected")
             self.info.set("click one on the map or in the list")
             self.stats.set("")
             self.open_btn.configure(state="disabled"); self.fly_btn.configure(state="disabled")
             return
         num, rest = split_name(l["name"])
-        self.title.set(f"{num + '  ' if num else ''}{(l.get('title') or rest).upper()}")
+        self.title.set(f"{num + '  ' if num else ''}{place_title(l).upper()}")
         size = (f"route {l['corridor']['length_m'] / 1000:.1f} km" if l.get("corridor")
                 else f"{2 * l['half_size_m'] / 1000:g} × {2 * l['half_size_m'] / 1000:g} km")
         st = l.get("stats") or {}
@@ -233,7 +233,7 @@ class SwissMap:
         self.listp = tk.Frame(self.cv, bg=RULE, padx=1, pady=1)
         li = tk.Frame(self.listp, bg=BG, padx=S(10), pady=S(8)); li.pack(fill="both", expand=True)
         hdr = tk.Frame(li, bg=BG); hdr.pack(fill="x")
-        self.list_title = tk.Label(hdr, text="LOCATIONS", font=(MONO_F, 9, "bold"), fg=FG, bg=BG)
+        self.list_title = tk.Label(hdr, text="PLACES", font=(MONO_F, 9, "bold"), fg=FG, bg=BG)
         self.list_title.pack(side="left")
         self.fold_btn = app.button(hdr, "[–]", lambda: self.list_open(not self.open_), small=True)
         self.fold_btn.pack(side="right")
@@ -263,7 +263,7 @@ class SwissMap:
         self.zbox = tk.Frame(self.cv, bg=RULE, padx=1, pady=1)
         for text, cmd, tip in (("+", lambda: self.zoom(1.4), "Zoom in (mouse wheel)"),
                                ("−", lambda: self.zoom(1 / 1.4), "Zoom out"),
-                               ("fit", self.fit_locations, "Show all your locations"),
+                               ("fit", self.fit_locations, "Show all your places"),
                                ("CH", self.fit_switzerland, "Show all of Switzerland")):
             b = tk.Button(self.zbox, text=text, command=cmd, font=(MONO_F, 10 if len(text) == 1 else 8, "bold"), width=3,
                           relief="flat", bd=0, cursor="hand2", bg=BG, fg=FG, activebackground=BG3, activeforeground=FG, pady=S(3))
@@ -277,7 +277,7 @@ class SwissMap:
         cb = tk.Checkbutton(bi, text="drone zones", variable=self.zones, command=lambda: self.draw(save=True), font=SANS,
                             fg=FG, bg=BG, selectcolor=BG2, activebackground=BG, activeforeground=FG, bd=0, highlightthickness=0)
         cb.pack(side="left")
-        Tip(cb, "Official drone restrictions from FOCA (map.geo.admin.ch). An overview only: check the locations map "
+        Tip(cb, "Official drone restrictions from FOCA (map.geo.admin.ch). An overview only: check the places page "
                 "for the details before flying.")
         up = app.button(bi, "[update map]", lambda: self.download(force=True), small=True)
         up.pack(side="left", padx=(S(8), 0))
@@ -538,10 +538,10 @@ class SwissMap:
         if h and h.get("loc"):
             l = h["loc"]
             self.cv.configure(cursor="hand2")
-            self.info.set(f"{split_name(l['name'])[0]} {l.get('title') or l['name']}" + ("" if l.get("built") else " (not built)"))
+            self.info.set(f"{split_name(l['name'])[0]} {place_title(l)}" + ("" if l.get("built") else " (not built)"))
         elif h:
             self.cv.configure(cursor="hand2")
-            self.info.set(f"{len(h['group'])} locations: click to zoom in")
+            self.info.set(f"{len(h['group'])} places: click to zoom in")
         else:
             self.cv.configure(cursor="fleur")
             self.info.set(self.hint)
@@ -558,7 +558,7 @@ class SwissMap:
         except Exception as ex:                     # missing libraries etc.: the map still works without them
             unexpected(ex)
             self.locs = []
-            self.hint = f"locations not shown ({ex.__class__.__name__})"
+            self.hint = f"places not shown ({ex.__class__.__name__})"
         self.info.set(self.hint)
         self.list_title.configure(text=f"PLACES  {len(self.locs)}")
         if self.selected not in [l["name"] for l in self.locs]:
@@ -943,7 +943,7 @@ class SwissMap:
                 cv.create_oval(x - r_ring, y - r_ring, x + r_ring, y + r_ring, outline="#000", width=S(4))
                 cv.create_oval(x - r_ring, y - r_ring, x + r_ring, y + r_ring, outline=ACC, width=S(2))
             num, rest = split_name(l["name"])
-            text = f"{num} {l.get('title') or rest}".strip() if names else (num or l["name"])
+            text = f"{num} {place_title(l)}".strip() if names else (num or l["name"])
             if not sel:                              # the selected one's name is in its callout
                 label(text, x + S(8), y - S(3), col)
             self.hits.append(dict(x=x, y=y, r=S(10), loc=l))

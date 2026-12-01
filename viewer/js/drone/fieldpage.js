@@ -205,7 +205,7 @@ export function createFieldPage({ $, S, onEnd, onConnect, onFollow, onBlackbox }
   $('fdMain').onclick = main;
   $('fdBB').onclick = () => { $('fdBBBox').classList.remove('hidden'); onBlackbox(); };
   $('fdBBClose').onclick = () => $('fdBBBox').classList.add('hidden');
-  // the pack: the same choice as Warnings › Battery warnings › Pack (that select stays the one the flight uses)
+  // the pack: the same choice as the battery pack in Settings (that select stays the one the flight uses)
   const src = () => $('batWarnPack');
   function packs() {
     const s = src(); if (!s) return;

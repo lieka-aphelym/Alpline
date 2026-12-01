@@ -6,7 +6,7 @@ Betaflight logs the pack's voltage and current in the blackbox (about 50 times a
 (once a second). Alpline reads them when a blackbox is downloaded or a log is added, also from logs without GPS (those
 show only on the packs page). Glitches (a voltage or current spike far from its neighbours) are filtered out.
 
-- **[battery] tab in the 3D viewer**, for the flight being replayed: mAh and Wh used, peak and average current (and C),
+- **Battery, in 3 Review of the 3D viewer**, for the flight being replayed: mAh and Wh used, peak and average current (and C),
   the lowest cell voltage under load and how long it stayed under 3.5 V, the cell voltage at take-off and at landing
   (resting: without the sag), the worst sag and the pack's **internal resistance**. *Sag vs current* shows each
   moment's voltage drop against its current: the slope is the resistance. The pack that flew it is picked here
@@ -26,7 +26,7 @@ show only on the packs page). Glitches (a voltage or current spike far from its 
   packs are never compared with each other.
 - **Notes about a pack:** what happened to it, dated and optionally tied to a flight: crash / hard landing, puffed /
   swollen, damaged wrap / leads / plug, over-discharged, came back hot, flown in the cold, left full, repaired, other,
-  with your remark. Add them on the packs page (pick the pack) or from the viewer's [battery] tab (*+ a note about this
+  with your remark. Add them on the packs page (pick the pack) or from the viewer's Battery card in 3 Review (*+ a note about this
   pack*, dated with that flight). They show as marks on the pack's resistance chart and in its list. A swollen pack is
   flagged **retire it** (first flag, ⚠ in the table); after a crash or damage Alpline compares the resistance before
   and after (*resistance up 35 % since* or *no change since*), or says to check it before the next flight. Notes can
@@ -36,7 +36,7 @@ show only on the packs page). Glitches (a voltage or current spike far from its 
   (`python -m fpv3d blackbox --saved`).
 - **Dates and cell count:** a log made without a GPS fix has no clock; its flight is dated by the download and marked
   ≈. The pencil next to a flight's date corrects it. When the voltage fits two pack sizes (26.1 V is 7 cells by
-  Betaflight's rule, and also a full 6S LiPo HV), the battery tab says so until you pick the pack.
+  Betaflight's rule, and also a full 6S LiPo HV), the Battery card says so until you pick the pack.
 - **Charger check:** type what your charger put back in after a flight. Alpline compares it with the mAh the drone
   logged: within 5 % the current sensor is right; otherwise it gives the Betaflight command
   (`set ibata_scale = …`, then `save`).

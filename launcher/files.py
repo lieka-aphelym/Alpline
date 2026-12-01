@@ -72,7 +72,7 @@ class FilesPage:
         self.disk_del_btn.pack(side="right")
         b1 = self.button(act, "CLEAN UNUSED TILES", self.disk_prune)
         b1.pack(side="right", padx=(0, S(8)))
-        Tip(b1, "Deletes only the downloaded tiles that none of your location files uses. Your locations still build offline.")
+        Tip(b1, "Deletes only the downloaded tiles that none of your place files uses. Your places still build offline.")
         self.disk_out = FitLabel(left, font=SANS, fg=FG2, bg=BG)
         self.disk_out.pack(fill="x", pady=(S(8), 0))
 
@@ -481,7 +481,7 @@ class FilesPage:
                 return
             self.disk_out.set(f"restored {r['restored']} files" + (f", kept {r['kept']} you already had" if r["kept"] else "")
                               + (f", refused {r['refused']} unsafe entries" if r["refused"] else "")
-                              + ". Locations without their 3D scene: build them from the map page.")
+                              + ". Places without their 3D scene: build them from the places page.")
             self.say("backup restored", "ok")
             self.after_files_changed()
         self.disk_job("restoring…", lambda: hk.restore(Path(src), ROOT, replace=bool(ans)), done)
@@ -559,7 +559,7 @@ class FilesPage:
         def asked(r):
             if r.returncode == 0 and "would free 0 MB" not in r.stdout:
                 self.disk_run(["cache", "prune"], confirm=r.stdout.strip().splitlines()[-1].replace("would free", "This will free")
-                              + ".\n\nTiles of your location files (and 1 km around them) are kept. Delete the rest?")
+                              + ".\n\nTiles of your place files (and 1 km around them) are kept. Delete the rest?")
         self.disk_run(["cache", "prune", "--dry-run"], after=asked)
 
     # ------------------------------------------------------------ disk sizes

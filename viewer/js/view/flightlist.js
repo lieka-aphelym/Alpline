@@ -131,7 +131,7 @@ export function initFlightList({ S, $ }) {
       ['Top speed', speed != null ? Math.round(speed) : '–', 'km/h'],
       ['Lowest cell', low != null ? low.toFixed(2) : '–', 'V', low == null ? '' : low >= 3.5 ? '' : low >= 3.3 ? 'warn' : 'bad'],
     ];
-    $('rvCells').innerHTML = c.map(([l, v, u, s]) => `<div class="cell"><span class="lb">${l}</span><span><b class="num"${s ? ` data-s="${s}"` : ''}>${esc(String(v))}</b><i>${u}</i></span></div>`).join('');
+    $('rvCells').innerHTML = c.map(([l, v, u, s]) => `<div class="cell"><span class="lb">${l}</span><span><b class="num"${s ? ` data-s="${s}"` : ''}>${esc(String(v))}</b>${v === '–' ? '' : `<i>${u}</i>`}</span></div>`).join('');
   }
 
   // delete: the flight moves to deleted/ on the server; the list and the scene refresh

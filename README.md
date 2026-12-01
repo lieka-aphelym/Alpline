@@ -88,7 +88,7 @@ Double-click **`Alpline.bat`** in the project folder (or start the installed app
 - **drone:** finds a Betaflight drone and the radio on USB by itself (a dot by its tab, a * after its key). After a download it asks
   which battery pack you flew; *[battery packs]* opens the packs page (see [Battery analysis](docs/battery.md)). *[download blackbox]*
   copies the drone's log and adds its flights (see *Blackbox from the drone* below); *[live flight in 3d]* opens the
-  selected location on the fly tab.
+  selected place in **2 Fly**.
 - **phone:** sharing on or off, the address and the PIN, a QR code that carries both, and the access check as a list
   (firewall, private network, rules blocking Python). In the terminal look the QR code is amber and a live log shows
   what the phones do (PIN typed, page opened); **S** shares, **A** checks, **Q** shows a big QR code, **C** copies the
@@ -251,15 +251,15 @@ never leaves a half-written file. A build stops right away with a clear message 
 | source | how |
 |---|---|
 | EdgeTX / OpenTX | radio SD card `LOGS/*.csv` (enable logging with a Special Function). Reads `GPS`, `Alt`, `1RSS`, `RQly`, `RSNR`… |
-| Betaflight blackbox, straight from the drone | flights tab → **[download from the drone]** (see below), or `python -m fpv3d blackbox [--file LOG.BBL]` |
+| Betaflight blackbox, straight from the drone | **3 Review** → **Blackbox (USB)**, or the field page's **Download blackbox** (see below), or `python -m fpv3d blackbox [--file LOG.BBL]` |
 | Betaflight / INAV blackbox | decode `.bbl` with `blackbox_decode` → `*.gps.csv`, or export CSV from Blackbox Explorer |
 | GPX | any GPS app / converter |
 | generic CSV | needs `lat`, `lon`, optional `alt` and `time` columns |
 
 ### Blackbox from the drone (USB)
 
-Plug the drone in with its USB cable (no battery needed), close Betaflight Configurator, then **[download from the
-drone]** in the flights tab (or `python -m fpv3d blackbox`). Alpline:
+Plug the drone in with its USB cable (no battery needed), close Betaflight Configurator, then **Blackbox (USB)** in
+**3 Review**, or **Download blackbox** on the field page (or `python -m fpv3d blackbox`). Alpline:
 
 1. finds the flight controller among the serial ports (the one answering Betaflight's MSP protocol: the radio is left alone),
 2. switches it to USB drive mode (Betaflight's `msc`; F4 / G4 / F7 / H7 boards with onboard flash or an SD card),
@@ -276,7 +276,7 @@ Logs are read with [orangebox](https://github.com/atomgomba/orangebox) 0.4.0 (GP
 | Guide | What is in it |
 | --- | --- |
 | [Live flight](docs/live.md) | the drone live on the map from the radio's telemetry, the line-of-sight and battery warnings, the pilot position |
-| [Battery analysis](docs/battery.md) | the battery tab, packs and their health, LiPo / Li-ion, notes, charger check |
+| [Battery analysis](docs/battery.md) | the Battery card in Review, packs and their health, LiPo / Li-ion, notes, charger check |
 | [Training flight](docs/training.md) | the simulator: radio setup, flight model, collisions, recording |
 | [Locations, terrain and maps](docs/locations.md) | creating locations on the map, routes, terrain detail, buildings, no-fly zones, renaming, deleting |
 | [Data sources](docs/data-sources.md) | where heights and photos come from, and the open data that could be added per country |
