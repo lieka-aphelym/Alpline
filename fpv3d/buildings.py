@@ -61,17 +61,18 @@ def fetch_osm(grid: Grid, cache: Path, refresh=False) -> dict:
     return data
 
 
-def _overpass(q: str) -> dict:
+def _overpass(q: str, what: str = "buildings", tries: int = 3, timeout: float = 200, max_wait: float = 90) -> dict:
     """Run an Overpass query: retries busy servers (HTTP 429 / 50x / time-outs) and falls back to
-    other public servers. Raises the last error with a readable message."""
+    other public servers. Raises the last error with a readable message. A build can wait long for its buildings;
+    the roads of an open map ask for less (`tries`, `timeout`, `max_wait`) so a busy day fails in minutes, not an hour."""
     import urllib.error
     errors = []
     for url in OVERPASS_URLS:
         host = urllib.parse.urlparse(url).netloc
-        for attempt in range(3):
+        for attempt in range(tries):
             req = urllib.request.Request(url, data=urllib.parse.urlencode({"data": q}).encode(), headers=UA)
             try:
-                with urllib.request.urlopen(req, timeout=200) as r:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
                     data = json.loads(r.read().decode("utf-8"))
                 remark = str(data.get("remark") or "")
                 if "error" in remark.lower():          # e.g. "runtime error: Query timed out" (HTTP 200!)
@@ -87,9 +88,10 @@ def _overpass(q: str) -> dict:
                 if isinstance(ex, urllib.error.URLError) and "Tunnel" in str(ex):
                     break                                # proxy refuses this host: next server
                 wait = (5, 15, 30)[attempt]
-            if attempt < 2:
-                log(f"[buildings] {errors[-1]} - retrying in {wait}s")
-                time.sleep(min(wait, 90))
+            if attempt < tries - 1:
+                wait = min(wait, max_wait)
+                log(f"[{what}] {errors[-1]} - retrying in {wait}s")
+                time.sleep(wait)
     raise RuntimeError("; ".join(errors[-3:]))
 
 

@@ -21,33 +21,33 @@ const ANALOG_SENS = -90, MISC = 3, FADE = 10;
 const digital = (label, mw, km, by) => ({ label, mw, tg: 2, rg: 2, km, by, group: label.split(' ')[0] });
 export const PRESETS = {
   video: [
-    ['25 mW · stock antennas (CH / EU limit)', 25, 2, 2, 'Analog'],
-    ['25 mW · patch on the goggles', 25, 2, 8, 'Analog'],
-    ['200 mW · stock antennas', 200, 2, 2, 'Analog'],
-    ['500 mW · stock antennas', 500, 2, 2, 'Analog'],
-    ['500 mW · patch on the goggles', 500, 2, 8, 'Analog'],
-    ['1 W · helical on the goggles', 1000, 3, 12, 'Analog'],
-    digital('DJI O4 Air Unit · CE (CH / EU)', 25, 6, 'DJI, CE'),
-    digital('DJI O4 Air Unit Pro · CE (CH / EU)', 25, 8, 'DJI, CE'),
-    digital('DJI O3 Air Unit · CE (CH / EU)', 25, 2, 'DJI, CE'),
-    digital('DJI O3 / O4 Air Unit · FCC', 1000, 10, 'DJI, FCC'),            // the same rated range: one choice
-    digital('DJI O4 Air Unit Pro · FCC', 1000, 15, 'DJI, FCC'),
+    ['25 mW, stock antennas (CH / EU limit)', 25, 2, 2, 'Analog'],
+    ['25 mW, patch on the goggles', 25, 2, 8, 'Analog'],
+    ['200 mW, stock antennas', 200, 2, 2, 'Analog'],
+    ['500 mW, stock antennas', 500, 2, 2, 'Analog'],
+    ['500 mW, patch on the goggles', 500, 2, 8, 'Analog'],
+    ['1 W, helical on the goggles', 1000, 3, 12, 'Analog'],
+    digital('DJI O4 Air Unit, CE (CH / EU)', 25, 6, 'DJI, CE'),
+    digital('DJI O4 Air Unit Pro, CE (CH / EU)', 25, 8, 'DJI, CE'),
+    digital('DJI O3 Air Unit, CE (CH / EU)', 25, 2, 'DJI, CE'),
+    digital('DJI O3 / O4 Air Unit, FCC', 1000, 10, 'DJI, FCC'),            // the same rated range: one choice
+    digital('DJI O4 Air Unit Pro, FCC', 1000, 15, 'DJI, FCC'),
     digital('Walksnail Avatar HD Pro', 500, 4, 'Caddx / Walksnail'),
   ],
   ctl24: [
-    ['100 mW · stock antennas (CH / EU limit)', 100, 2, 2],
-    ['250 mW · stock antennas', 250, 2, 2],
-    ['500 mW · stock antennas', 500, 2, 2],
-    ['1 W · stock antennas', 1000, 2, 2],
-    ['1 W · directional on the radio', 1000, 8, 2],
+    ['100 mW, stock antennas (CH / EU limit)', 100, 2, 2],
+    ['250 mW, stock antennas', 250, 2, 2],
+    ['500 mW, stock antennas', 500, 2, 2],
+    ['1 W, stock antennas', 1000, 2, 2],
+    ['1 W, directional on the radio', 1000, 8, 2],
   ],
   ctl900: [
-    ['25 mW · stock antennas (common EU limit)', 25, 2, 2],
-    ['100 mW · stock antennas', 100, 2, 2],
-    ['250 mW · stock antennas', 250, 2, 2],
-    ['1 W · stock antennas', 1000, 2, 2],
+    ['25 mW, stock antennas (common EU limit)', 25, 2, 2],
+    ['100 mW, stock antennas', 100, 2, 2],
+    ['250 mW, stock antennas', 250, 2, 2],
+    ['1 W, stock antennas', 1000, 2, 2],
   ],
-  other: [['25 mW · stock antennas', 25, 2, 2], ['100 mW · stock antennas', 100, 2, 2], ['500 mW · stock antennas', 500, 2, 2], ['1 W · stock antennas', 1000, 2, 2]],
+  other: [['25 mW, stock antennas', 25, 2, 2], ['100 mW, stock antennas', 100, 2, 2], ['500 mW, stock antennas', 500, 2, 2], ['1 W, stock antennas', 1000, 2, 2]],
 };
 export const presetKind = (f) => (f >= 5000 ? 'video' : f >= 2300 && f <= 2500 ? 'ctl24' : f >= 800 && f <= 1000 ? 'ctl900' : 'other');
 /** A preset as the full set of radio values for a link on `freqMhz`. */
@@ -77,7 +77,7 @@ export const rangeFor = (budgetDb, freqMhz) => Math.pow(10, (budgetDb - 20 * Mat
 
 /** The line under a setup: where its range comes from. */
 export function noteFor(p) {
-  if (!p) return 'Your own values (Radio values, below).';
+  if (!p) return 'Your own values (Settings, Video and control link).';
   if (p.km) return `Open-field range as rated by ${esc(p.by)}: ${p.km} km. Real flights: less behind terrain, trees and with interference.`;
   return p.group === 'Analog' ? 'Analog video: a typical receiver; the picture gets noisy before it is lost.' : 'A typical receiver.';
 }

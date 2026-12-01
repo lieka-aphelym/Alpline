@@ -1,5 +1,6 @@
 // fpv3d — [live] tab: telemetry from the radio (EdgeTX USB "Telemetry mirror", CRSF) on the 3D map,
 // warnings for the pilot, and the last known position + likely impact zone when the link is lost.
+import { fmtDist } from '../core/format.js';
 import * as THREE from 'three';
 import { createWarner } from './warn.js';
 import { turnRate, predict, glideLeft, NO_GLIDE_M } from './glide.js';
@@ -14,7 +15,6 @@ import { toGrid, toWGS, isSwiss } from '../core/geo.js';
 
 const $ = (id) => document.getElementById(id);
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-const fmtDist = (m) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`);
 
 export function initLive({ S, scene3, camera, controls, toWorld, demHeight, signalHeight = demHeight, onSaved, onStart, field = null }) {
   const LW = createLinkWatch();                          // the measured set of warnings (radio link statistics)
@@ -93,7 +93,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     }
     const src = PILOT_SRC[p.source] + (p.source === 'takeoff' ? ` (${p.n} GPS${st.pilotLocked ? ', locked' : ''})` : '');
     $('lvPilotTxt').innerHTML = `Pilot: <b>${src}</b>` + (p.source !== 'location' && d0 > 15
-      ? ` · ${fmtDist(d0)} from the location's point. Warnings use this position; the coloured maps are from the location's point.` : '');
+      ? `, ${fmtDist(d0)} from the location's point. Warnings use this position; the coloured maps are from the location's point.` : '');
     $('lvPilotSave').classList.toggle('hidden', p.source === 'location' || d0 < 15);
     S.requestRender?.(200);
   }
@@ -140,8 +140,8 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
   function summaries() {
     const modes = { mixed: 'sounds + voice', sounds: 'sounds only', voice: 'voice + beeps', off: 'off' };
     const on = 7 - W.cfg.muted.length;
-    $('warnSum').textContent = `${W.cfg.calm ? 'calm · ' : ''}${modes[W.cfg.mode] || W.cfg.mode} · ${on} of 7 sounds · through ${W.cfg.tolerance} m`;
-    $('recSum').textContent = [$('liveSave').checked ? 'saves the flight' : 'not saved', $('liveFollow').checked ? 'follows the drone' : 'free camera'].join(' · ');
+    $('warnSum').textContent = `${W.cfg.calm ? 'calm, ' : ''}${modes[W.cfg.mode] || W.cfg.mode}, ${on} of 7 sounds, through ${W.cfg.tolerance} m`;
+    $('recSum').textContent = [$('liveSave').checked ? 'saves the flight' : 'not saved', $('liveFollow').checked ? 'follows the drone' : 'free camera'].join(', ');
     $('calSum').textContent = st.rel ? 'armed: height above the take-off point' : st.manual != null ? `manual ${st.manual} m` : st.calib != null ? `automatic (${st.calib >= 0 ? '+' : ''}${st.calib.toFixed(0)} m)` : 'automatic';
   }
 
@@ -150,7 +150,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
   async function fillPorts() {
     try {
       const r = await (await fetch('/api/live/ports')).json();
-      $('livePort').innerHTML = r.ports.length ? r.ports.map((p) => `<option value="${esc(p.device)}">${esc(p.device)} · ${esc(p.description)}${p.likely ? ' (radio?)' : ''}</option>`).join('')
+      $('livePort').innerHTML = r.ports.length ? r.ports.map((p) => `<option value="${esc(p.device)}">${esc(p.device)}, ${esc(p.description)}${p.likely ? ' (radio?)' : ''}</option>`).join('')
         : '<option value="">no serial port found</option>';
       $('livePortMsg').textContent = r.error || (r.ports.length ? '' : 'Plug the radio in USB and choose "USB Serial (VCP)" on the radio, then [refresh].');
     } catch { $('livePortMsg').textContent = 'needs the fpv3d server (python -m fpv3d serve)'; }
@@ -208,7 +208,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
       const o = await (await fetch('/api/battery/packs')).json();
       st.packs = o.packs.filter((p) => !p.retired);
       $('batWarnPack').innerHTML = '<option value="">cells from the voltage, no capacity</option>'
-        + st.packs.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · ${p.cells}S ${p.capacity} mAh ${p.chem_label}</option>`).join('');
+        + st.packs.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}, ${p.cells}S ${p.capacity} mAh ${p.chem_label}</option>`).join('');
       if (st.packs.some((p) => p.id === BC.pack)) $('batWarnPack').value = BC.pack;
     } catch { /* no server data: the warnings still work from the voltage */ }
   }
@@ -251,7 +251,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
       $('liveMsg').textContent = e.message; $('liveMsg').className = 'small err';
       D.loop(null); D.off(true); linkTxt('not connected'); hero('off'); $('liveStatus').textContent = 'pick the radio and connect'; return;
     }
-    begin({ follow: false, label: srcSel.value === 'serial' ? `${$('livePort').value} · radio` : 'replay' });
+    begin({ follow: false, label: srcSel.value === 'serial' ? `${$('livePort').value}, radio` : 'replay' });
   }
 
   // ------------------------------------------------------------ follow a flight another screen started
@@ -259,13 +259,14 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
   // pilot's phone, a spotter's phone. Following only reads the link, so it never cuts the flight of the other screen.
   // A page that is not flying asks every few seconds whether a flight is live, and offers to follow it.
   const SCREEN = Math.random().toString(36).slice(2, 10);      // this page, among the screens showing the flight
-  const linkLabel = (j) => (j.source === 'serial' ? `${j.port || 'radio'} · radio` : 'replay');
+  const linkLabel = (j) => (j.source === 'serial' ? `${j.port || 'radio'}, radio` : 'replay');
   async function checkRunning() {
     if (st.on || document.hidden) return;
     let j;
     try { j = await (await fetch('/api/live/state?since=1000000000')).json(); } catch { return; }
     if (st.on) return;
     const box = $('liveRunning'), here = j.scene === S.meta.name;
+    field?.elsewhere(j.running ? { here, scene: j.scene, label: linkLabel(j) } : null);   // the field page offers it too
     box.classList.toggle('hidden', !j.running);
     $('liveConnect').classList.toggle('hidden', !!j.running);
     if (!j.running) return;
@@ -281,7 +282,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     if (!j.running || j.scene !== S.meta.name) { checkRunning(); return; }
     $('liveMsg').textContent = ''; $('liveMsg').className = 'small';
     D.off(false); D.flying(false); D.loop('scan'); linkTxt('connecting…'); hero('warn');
-    begin({ follow: true, label: `following · ${linkLabel(j)}`, started: j.started, openFor: j.age });
+    begin({ follow: true, label: `following, ${linkLabel(j)}`, started: j.started, openFor: j.age });
   }
   $('liveFollowRun').onclick = follow;
   $('liveEndAll').onclick = () => disconnect({ end: true });
@@ -305,7 +306,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     MK.setVisible(false);
     st.t0 = performance.now() - (openFor || 0) * 1000; st.flyT0 = null;      // following: the time since the link opened
     $('liveConnectBox').classList.add('hidden'); $('liveTiles').classList.remove('hidden', 'dim'); $('liveConnBar').classList.remove('hidden');
-    st.connLabel = label + (!following && $('liveSave').checked ? ' · recording' : '');
+    st.connLabel = label + (!following && $('liveSave').checked ? ', recording' : '');
     $('liveConnTxt').textContent = st.connLabel;
     ['lvHeight', 'lvDist', 'lvSpeed', 'lvBatt', 'lvClimb', 'lvTime'].forEach((id) => { $(id).textContent = '–'; });
     document.body.classList.add('live-on');
@@ -317,7 +318,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     $('livePilotText').textContent = '';
     const silent = W.silentSummary();             // never start a flight silent without saying so
     $('liveSilent').classList.toggle('hidden', !silent.length);
-    $('liveSilent').innerHTML = silent.length ? `<b>Check your warnings:</b> ${silent.join(' · ')}. Change it in Warnings below.` : '';
+    $('liveSilent').innerHTML = silent.length ? `<b>Check your warnings:</b> ${silent.join(', ')}. Change it in Warnings below.` : '';
   }
 
   // ------------------------------------------------------------ the page must stay in front during a live flight
@@ -385,7 +386,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     st.started ??= j.started;
     if (j.started !== st.started) { disconnect({ why: 'The flight was restarted on another screen.' }); return; }
     if (j.stopped) { disconnect({ why: 'The flight was ended on another screen.' }); return; }
-    $('liveConnTxt').textContent = st.connLabel + (j.screens > 1 ? ` · ${j.screens} screens` : '');
+    $('liveConnTxt').textContent = st.connLabel + (j.screens > 1 ? `, ${j.screens} screens` : '');
     j.samples = j.samples.filter((s) => s.seq > st.seq);
     if (j.status === 'error') {
       if (st.follow) disconnect({ why: j.error });           // the other screen's link failed: nothing to stop here
@@ -416,7 +417,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     const lostAfter = j.frame_every ? Math.max(2.5, 2 * j.frame_every + 0.5) : 5;   // 5 s until the rate is known
     if (st.last && j.frame_age != null && j.frame_age > lostAfter && !st.lost) markLost(j);
     if (st.lost && j.frame_age != null && j.frame_age < 1) { st.lost = false; $('liveLost').classList.add('hidden'); $('liveTiles').classList.remove('dim'); D.off(false); hero('ok'); }
-    if (st.lost) $('liveLostAge').textContent = j.frame_age != null ? `· ${Math.round(j.frame_age)} s` : '';
+    if (st.lost) $('liveLostAge').textContent = j.frame_age != null ? `, ${Math.round(j.frame_age)} s` : '';
     if (j.status === 'ended' && !st.endedShown) { st.endedShown = true; $('liveMsg').textContent = 'Replay finished.'; }
   }
 
@@ -425,8 +426,8 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     const b = W.bat.status;
     if (b) {
       $('lvBatt').innerHTML = `${b.cell.toFixed(2)}<small> V</small>`;
-      $('lvBattSub').textContent = s.mah != null ? `per cell · ${b.used != null ? `${Math.round(b.used * 100)} %` : `${Math.round(s.mah)} mAh`}` : 'per cell';
-      $('lvBattSub').title = `${s.voltage.toFixed(1)} V pack, ${b.cells}S` + (s.mah != null ? ` · ${Math.round(s.mah)} mAh used` : '');
+      $('lvBattSub').textContent = s.mah != null ? `per cell, ${b.used != null ? `${Math.round(b.used * 100)} %` : `${Math.round(s.mah)} mAh`}` : 'per cell';
+      $('lvBattSub').title = `${s.voltage.toFixed(1)} V pack, ${b.cells}S` + (s.mah != null ? `, ${Math.round(s.mah)} mAh used` : '');
       $('lvBatt').parentElement.classList.toggle('batLow', b.cell < W.bat.cfg.low || (b.used ?? 0) >= W.bat.cfg.landPct / 100);
       const pk = $('batWarnPack');
       field?.battery({ ...b, low: W.bat.cfg.low }, s.mah, pk?.value ? pk.options[pk.selectedIndex]?.text : null);
@@ -473,7 +474,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     else if (st.takeoffT == null && st.seenGround && cur.agl > 5 && spd > 2) st.takeoffT = s.t;   // seconds into the link
     if (newest) {
       D.link(s.lq);
-      linkTxt(s.lq != null ? `link · LQ ${Math.round(s.lq)} %` : 'link');
+      linkTxt(s.lq != null ? `link, LQ ${Math.round(s.lq)} %` : 'link');
       if (!st.flying && cur.agl > 5 && spd > 2) {          // take-off, only if we saw it on the ground (else: connected mid-air)
         // a screen that follows gets the flight so far in one go: the clock starts at the real take-off, not now
         st.flying = true; st.flyT0 ??= st.follow ? st.t0 + (st.takeoffT ?? 0) * 1000 : performance.now();
@@ -593,12 +594,12 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     if (!st.lost && j.status === 'live') {
       const parts = [];
       if (L0.rssi1 != null) parts.push(`RSSI ${L0.rssi1} dBm`);
-      if (st.last && j.gps_age != null) parts.push(late ? `<b style="color:var(--warn)">GPS late · ${j.gps_age.toFixed(0)} s</b>`
-        : `GPS ${j.gps_age.toFixed(1)} s ago${!fresh || j.gps_age > 0.6 ? ' · estimated' : ''}`);
+      if (st.last && j.gps_age != null) parts.push(late ? `<b style="color:var(--warn)">GPS late, ${j.gps_age.toFixed(0)} s</b>`
+        : `GPS ${j.gps_age.toFixed(1)} s ago${!fresh || j.gps_age > 0.6 ? ', estimated' : ''}`);
       else if (j.frames) parts.push('waiting for a GPS fix');
       if (L0.sats != null) parts.push(`${L0.sats} sats`);
-      $('liveStatus').innerHTML = parts.join(' · ') || (j.frames ? 'link' : 'waiting for the radio…');
-      $('liveStatus').title = `GPS every ${every ? every.toFixed(1) + ' s' : '?'} · ${j.gps_count} positions · ${j.frames} frames${j.bad ? ` (${j.bad} bad)` : ''}`;
+      $('liveStatus').innerHTML = parts.join(', ') || (j.frames ? 'link' : 'waiting for the radio…');
+      $('liveStatus').title = `GPS every ${every ? every.toFixed(1) + ' s' : '?'}, ${j.gps_count} positions, ${j.frames} frames${j.bad ? ` (${j.bad} bad)` : ''}`;
       if (j.frames) hero(late ? 'warn' : lqState(L0.lq));
     } else if (j.status === 'ended' && !st.lost) $('liveStatus').textContent = 'replay finished';
     if (st.t0) {                                   // flight time: from take-off (or from connecting when already flying)
@@ -633,7 +634,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
       points: j.gps_count, csv: j.csv, recording: !st.follow && $('liveSave').checked, follow: st.follow, screens: j.screens });
     if (st.t0) field?.clock($('lvTime').textContent);           // the flight time runs between two GPS positions too
     if (j.status === 'live' && j.frames && L.lq != null && !st.lost) {   // link values come more often than GPS
-      D.link(L.lq); linkTxt(`link · LQ ${Math.round(L.lq)} %${st.last ? '' : ' · no GPS'}`);
+      D.link(L.lq); linkTxt(`link, LQ ${Math.round(L.lq)} %${st.last ? '' : ', no GPS'}`);
     } else if (j.status === 'live' && serial && waited && !j.frames) linkTxt('no data from the radio');
   }
 

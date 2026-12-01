@@ -23,7 +23,7 @@ from fpv3d import paths
 from fpv3d.brand import APP_NAME, BY
 
 from .common import APP
-from .style import ACC, BG, FG, FG2, S
+from .style import ACC, BG, FG, FG2, MONO_F, S, SANS_F
 
 AMBER, AMBER_DIM, AMBER_BG = "#ffb000", "#7a5410", "#0b0700"
 MIN_S, MAX_S = 1.2, 3.0
@@ -134,7 +134,7 @@ class StartScreen:
         if self.img:
             cv.create_image(0, 0, image=self.img, anchor="nw")
         # stacked from the middle by the fonts' real heights, so nothing overlaps at any screen scaling
-        name_f, next_f = tkfont.Font(family="Segoe UI", size=44, weight="bold"), tkfont.Font(family="Consolas", size=11, weight="bold")
+        name_f, next_f = tkfont.Font(family=SANS_F, size=44, weight="bold"), tkfont.Font(family=MONO_F, size=11, weight="bold")
         x, y = S(56), h // 2
         top = y - name_f.metrics("linespace") // 2
         if self.logo:
@@ -144,7 +144,7 @@ class StartScreen:
         cv.create_text(x + S(4), top + name_f.metrics("linespace") + S(6), text=nxt, anchor="nw",
                        fill=ACC if self.place else FG2, font=next_f)
         self.step_id = cv.create_text(x + S(4), h - S(26), text=self.steps[-1] if self.steps else "", anchor="w",
-                                      fill=FG2, font=("Consolas", 9))
+                                      fill=FG2, font=(MONO_F, 9))
         cv.create_rectangle(0, h - S(3), w, h, fill="#2a313c", width=0)
         self.bar = cv.create_rectangle(0, h - S(3), int(w * self.progress), h, fill=ACC, width=0)
 
@@ -156,12 +156,12 @@ class StartScreen:
             flower = (APP / "viewer" / "brand" / "flower.txt").read_text(encoding="utf-8").rstrip("\n")
         except OSError:
             flower = ""
-        tk.Label(box, text=flower, font=("Consolas", 9), fg=AMBER, bg=AMBER_BG, justify="left").pack(side="left", padx=(0, S(36)))
+        tk.Label(box, text=flower, font=(MONO_F, 9), fg=AMBER, bg=AMBER_BG, justify="left").pack(side="left", padx=(0, S(36)))
         self.lines = tk.Frame(box, bg=AMBER_BG)
         self.lines.pack(side="left")
-        tk.Label(self.lines, text=f"{APP_NAME.upper()} {self.app_version()}", font=("Consolas", 11, "bold"), fg=AMBER,
+        tk.Label(self.lines, text=f"{APP_NAME.upper()} {self.app_version()}", font=(MONO_F, 11, "bold"), fg=AMBER,
                  bg=AMBER_BG, anchor="w").pack(fill="x", pady=(0, S(6)))
-        self.cursor = tk.Label(self.lines, text="█", font=("Consolas", 11), fg=AMBER, bg=AMBER_BG, anchor="w")
+        self.cursor = tk.Label(self.lines, text="█", font=(MONO_F, 11), fg=AMBER, bg=AMBER_BG, anchor="w")
         self.cursor.pack(fill="x")
         self._blink()
 
@@ -189,8 +189,8 @@ class StartScreen:
         if self.look == "terminal":
             tag = {True: "[ OK ]", False: "[ -- ]", None: ""}[ok]
             row = tk.Frame(self.lines, bg=AMBER_BG)
-            tk.Label(row, text=f"{text:<33}", font=("Consolas", 11), fg=AMBER, bg=AMBER_BG).pack(side="left")
-            tk.Label(row, text=tag, font=("Consolas", 11), fg=AMBER if ok else AMBER_DIM, bg=AMBER_BG).pack(side="left")
+            tk.Label(row, text=f"{text:<33}", font=(MONO_F, 11), fg=AMBER, bg=AMBER_BG).pack(side="left")
+            tk.Label(row, text=tag, font=(MONO_F, 11), fg=AMBER if ok else AMBER_DIM, bg=AMBER_BG).pack(side="left")
             row.pack(fill="x", before=self.cursor)
             row.bind("<Button-1>", lambda e: self.close())
         else:
@@ -213,7 +213,7 @@ class StartScreen:
         """The real steps: the places read, then the network check the launcher does anyway; ready after that."""
         locs = getattr(self.app.map, "locs", []) or []
         built = sum(1 for l in locs if l.get("built"))
-        self.step("places", f"{len(locs)} · {built} built", True, .35)
+        self.step("places", f"{len(locs)}, {built} built", True, .35)
         self.step("server", "starts when a page opens", None, .5)
         self._wait_network()
 

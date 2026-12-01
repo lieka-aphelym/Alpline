@@ -40,7 +40,7 @@ show only on the packs page). Glitches (a voltage or current spike far from its 
 - **Charger check:** type what your charger put back in after a flight. Alpline compares it with the mAh the drone
   logged: within 5 % the current sensor is right; otherwise it gives the Betaflight command
   (`set ibata_scale = …`, then `save`).
-- **Live flight warnings** (*[fly] → Live flight → Warnings*): pick the pack you fly, the share to land at (80 %) and
+- **Live flight warnings** (*Settings → Battery and packs*; the pack itself is picked on the field page): pick the pack you fly, the share to land at (80 %) and
   the low level (3.3 V/cell). From the radio's telemetry the voice says *Half pack*, *Land now, 1040 milliamp hours*,
   *Battery low, land* (cells under the low level for 2 s) and *Battery critical, land now* (resting under 3.4 V/cell),
   after a three-note sound (mute it with the *battery* box). The tile shows the cell voltage and the share used. The

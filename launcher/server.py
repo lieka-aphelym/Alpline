@@ -93,14 +93,14 @@ class ServerMixin:
             except OSError:
                 pass
         webbrowser.open(url)
-        self.say("opened in your browser · keep this window open")
+        self.say("opened in your browser: keep this window open")
 
     def window_check(self, w, url):
         """Edge hands a second window to the one already open and stops at once (code 0): fine. Any other early
         stop means the window did not open: show the page in the browser instead and say so."""
         code = w.poll()
         if code is None or code == 0:
-            self.say(f"opened in an {APP_NAME} window · keep this window open")
+            self.say(f"opened in an {APP_NAME} window: keep this window open")
         else:
             try:
                 with open(ROOT / "logs" / "window.log", "a", encoding="utf-8") as f:
@@ -134,11 +134,13 @@ class ServerMixin:
             self.show_phone(on, False, None, self.pin() if on else None, False)
         if self.server_alive():
             note = "" if self.running_mode == self.mode.get() else f" →{self.mode.get()}"
-            self.server_pill.set(f"server {self.running_mode} :{self.port}{note}", OK)
+            self.server_pill.set(f"running {self.running_mode}{note}", OK)
             self.stop_btn.configure(state="normal")
         else:
-            self.server_pill.set(f"server off · {self.mode.get()}", None)
+            self.server_pill.set(f"off ({self.mode.get()})", None)
             self.stop_btn.configure(state="disabled")
+        if hasattr(self, "phone_cell"):
+            self.phone_cell.set("sharing" if sharing else "on, idle" if on else "off", OK if sharing else None)
 
     def quit(self):
         for w in self.windows:                              # the windows show nothing without the server

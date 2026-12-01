@@ -12,7 +12,7 @@ from fpv3d import paths
 from fpv3d.brand import APP_NAME
 
 from .common import ROOT, load_settings, unexpected
-from .style import ACC, BG, BG2, FG, FG2, GREY, MONO, MONO_B, MONO_S, RULE, S, SANS, TERMINAL
+from .style import ACC, BG, BG2, FG, FG2, GREY, MONO, MONO_B, MONO_F, MONO_S, OK, RULE, S, SANS, SANS_F, TERMINAL, WARN
 from .widgets import FitLabel, Tip
 
 
@@ -41,7 +41,7 @@ class FilesPage:
     def _disk_game(self, parent):
         outer = tk.Frame(parent, bg=BG)
         outer.pack(fill="both", expand=True, padx=S(28), pady=S(20))
-        tk.Label(outer, text="Files", font=("Segoe UI", 26, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
+        tk.Label(outer, text="Files", font=(SANS_F, 26, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
         tk.Label(outer, text=self.FILES_INTRO, font=SANS, fg=FG2, bg=BG, anchor="w", justify="left",
                  wraplength=S(900)).pack(fill="x", pady=(S(2), S(14)))
         grid = tk.Frame(outer, bg=BG)
@@ -53,7 +53,7 @@ class FilesPage:
         left.grid(row=0, column=0, sticky="nsew", padx=(0, S(28)))
         head = tk.Frame(left, bg=BG)
         head.pack(fill="x", pady=(0, S(8)))
-        self.disk_free = FitLabel(head, font=("Consolas", 12, "bold"), fg=FG, bg=BG)
+        self.disk_free = FitLabel(head, font=(MONO_F, 12, "bold"), fg=FG, bg=BG)
         self.disk_free.pack(side="left", fill="x", expand=True)
         self.disk_sel_total = tk.Label(head, text="", font=MONO_B, fg=ACC, bg=BG)
         self.disk_sel_total.pack(side="right")
@@ -80,7 +80,7 @@ class FilesPage:
         edge.grid(row=0, column=1, sticky="nsew")
         card = tk.Frame(edge, bg=BG2, padx=S(18), pady=S(14))
         card.pack(fill="both", expand=True, padx=(S(4), 0))
-        tk.Label(card, text="Backups", font=("Segoe UI", 15, "bold"), fg=FG, bg=BG2, anchor="w").pack(fill="x")
+        tk.Label(card, text="Backups", font=(SANS_F, 15, "bold"), fg=FG, bg=BG2, anchor="w").pack(fill="x")
         tk.Label(card, text="Your places, flights, training flights and settings in one zip: keep it safe, or move "
                             "everything to another PC. Restoring never deletes anything; files you already have are kept.",
                  font=SANS, fg=FG2, bg=BG2, anchor="w", justify="left", wraplength=S(280)).pack(fill="x", pady=(S(4), S(12)))
@@ -162,9 +162,9 @@ class FilesPage:
             label, short, _ = KINDS[k]
             if x1 - x0 > S(70) and y1 - y0 > S(34):
                 cv.create_text(x0 + S(12), y0 + S(10), text=("✓ " if on else "") + label, anchor="nw", fill=ink,
-                               font=("Segoe UI", 11, "bold"), width=max(10, x1 - x0 - S(20)))
+                               font=(SANS_F, 11, "bold"), width=max(10, x1 - x0 - S(20)))
                 cv.create_text(x0 + S(12), y1 - S(10), text=human(self.disk_sizes[k]), anchor="sw", fill=ink,
-                               font=("Consolas", 15 if y1 - y0 > S(90) else 11, "bold"))
+                               font=(MONO_F, 15 if y1 - y0 > S(90) else 11, "bold"))
                 if y1 - y0 > S(110) and x1 - x0 > S(150):
                     cv.create_text(x0 + S(12), y1 - S(38), text=short, anchor="sw", fill=ink, font=SANS,
                                    width=max(10, x1 - x0 - S(20)))
@@ -173,7 +173,7 @@ class FilesPage:
         for i, k in enumerate(small):
             on = self.disk_vars[k].get()
             chip = tk.Label(self.disk_chips, text=f"{'✓ ' if on else ''}{KINDS[k][0]}  {human(self.disk_sizes.get(k, 0))}",
-                            font=("Segoe UI", 9, "bold" if on else "normal"), fg="#07090c" if on else FG, bg=ACC if on else BG2,
+                            font=(SANS_F, 9, "bold" if on else "normal"), fg="#07090c" if on else FG, bg=ACC if on else BG2,
                             padx=S(8), pady=S(5), cursor="hand2", anchor="w")
             chip.grid(row=i // 4, column=i % 4, sticky="ew", padx=(0, S(3)), pady=(0, S(3)))
             self.disk_chips.columnconfigure(i % 4, weight=1, uniform="chips")
@@ -198,7 +198,7 @@ class FilesPage:
         grid.rowconfigure(0, weight=1)
         left = tk.Frame(grid, bg=BG)
         left.grid(row=0, column=0, sticky="nsew")
-        self.section("DU · YOUR FILES", left)
+        self.section("DU  YOUR FILES", left)
         self.disk_tree = tk.Text(left, font=MONO, fg=FG, bg=BG, bd=0, relief="flat", wrap="none", height=16,
                                  highlightthickness=0, cursor="arrow")
         self.disk_tree.pack(fill="both", expand=True)
@@ -362,7 +362,7 @@ class FilesPage:
             def show():
                 self.disk_sizes, self.scene_sizes = res, scenes
                 used = sum(res.values())
-                self.disk_free.set(f"{APP_NAME} uses {human(used)}" + (f" · {human(free)} free on the disk" if free is not None else ""))
+                self.disk_free.set(f"{APP_NAME} uses {human(used)}" + (f", {human(free)} free on the disk" if free is not None else ""))
                 self.disk_inc_cb.configure(text=f"include the built 3D scenes ({human(res.get('scenes', 0))}; "
                                                 "no rebuild needed after restoring)")
                 self.disk_show_selection()
@@ -422,11 +422,20 @@ class FilesPage:
             if not TERMINAL:
                 tk.Frame(self.backup_list, bg=RULE, height=1).pack(fill="x", before=r)
             when = time.strftime("%d %b", time.localtime(st.st_mtime))
-            tk.Label(r, text=f"{when} · {'automatic' if auto else 'by hand'}", font=SANS if not TERMINAL else MONO, fg=FG,
+            tk.Label(r, text=f"{when}, {'automatic' if auto else 'by hand'}", font=SANS if not TERMINAL else MONO, fg=FG,
                      bg=bg, anchor="w").pack(side="left", pady=S(4))
             tk.Label(r, text=hk.human(st.st_size), font=MONO, fg=FG2, bg=bg).pack(side="right")
         if not zips:
             tk.Label(self.backup_list, text="no backup yet", font=MONO_S, fg=FG2, bg=bg, anchor="w").pack(fill="x")
+        # the states strip: the newest backup, green within the week, amber after
+        if hasattr(self, "backup_cell"):
+            if zips:
+                t = zips[0].stat().st_mtime
+                same_day = time.strftime("%Y%m%d", time.localtime(t)) == time.strftime("%Y%m%d")
+                self.backup_cell.set(time.strftime("today %H:%M" if same_day else "%d %b", time.localtime(t)),
+                                     OK if time.time() - t < 8 * 86400 else WARN)
+            else:
+                self.backup_cell.set("none yet", WARN)
 
     def backup_name(self):
         return f"alpline_backup_{time.strftime('%Y-%m-%d_%H%M')}.zip"
@@ -463,7 +472,7 @@ class FilesPage:
             f"{APP_NAME}: restore",
             f"Backup from {info.get('made', '?')}: {labels} ({len(info['names'])} files).\n\n"
             "Replace the files you already have with the ones in the backup?\n"
-            "Yes: replace them · No: keep yours, add only what's missing", parent=self.root)
+            "Yes: replace them. No: keep yours, add only what's missing", parent=self.root)
         if ans is None:
             return
         def done(r):
@@ -487,7 +496,7 @@ class FilesPage:
         if "locations" in ks and "scenes" not in ks:
             ks.append("scenes")
         everything = set(ks) == set(hk.KINDS)
-        names = "\n".join(f"  · {hk.KINDS[k][0]} ({hk.human(self.disk_sizes.get(k, 0))})" for k in hk.KINDS if k in ks)
+        names = "\n".join(f"  - {hk.KINDS[k][0]} ({hk.human(self.disk_sizes.get(k, 0))})" for k in hk.KINDS if k in ks)
         backup = self.disk_backup_first.get()
         if not messagebox.askyesno(
                 f"{APP_NAME}: start fresh" if everything else f"{APP_NAME}: delete",
@@ -513,7 +522,7 @@ class FilesPage:
                 self.say(str(r)[:140], "bad")
                 return
             freed = sum(r["freed"].values())
-            self.disk_out.set(f"freed {hk.human(freed)}" + (f" · backup: backups/{dest.name}" if r.get("backup") else ""))
+            self.disk_out.set(f"freed {hk.human(freed)}" + (f", backup: backups/{dest.name}" if r.get("backup") else ""))
             self.say(f"freed {hk.human(freed)}", "ok")
             self.disk_select(False)
             if "settings" in ks:

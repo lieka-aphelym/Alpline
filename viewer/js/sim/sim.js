@@ -201,7 +201,7 @@ export function initSim(app) {
   }
   function setArmed(on) {
     if (on && st.crashed) return;
-    if (on && !st.armed) { st.rec = []; st.t = 0; st.recT = 0; st.trailPts = []; droneIcon()?.play('takeoff', () => D.loop('props')); droneTxt('flying · recording'); }
+    if (on && !st.armed) { st.rec = []; st.t = 0; st.recT = 0; st.trailPts = []; droneIcon()?.play('takeoff', () => D.loop('props')); droneTxt('flying, recording'); }
     if (!on && st.armed) {
       droneIcon()?.flying(false); D?.loop(st.crashed ? null : 'hover'); D?.off(!!st.crashed);
       droneTxt(st.crashed ? `${st.crashed}: R to reset` : 'disarmed: arm to take off');
@@ -371,18 +371,18 @@ export function initSim(app) {
     const spd = st.vel.length() * 3.6;
     const links = s.links.map((l) => `<div class="ol" style="color:${l.margin < 0 ? '#ff4d4d' : l.margin < 4 ? '#ffb000' : l.color}">
         ${esc(l.name.replace(/\s*\(.*\)/, ''))}: ${bar(l.margin, -3, 15)} ${l.margin >= 0 ? '+' : ''}${l.margin.toFixed(0)} dB
-        ${l.rssi != null ? `· ${l.rssi.toFixed(0)} dBm` : ''} · LQ ${l.lq.toFixed(0)}%</div>`).join('');
+        ${l.rssi != null ? `, ${l.rssi.toFixed(0)} dBm` : ''}, LQ ${l.lq.toFixed(0)}%</div>`).join('');
     const zh = app.zonesAt ? app.zonesAt(st.pos.x + S.W / 2, -st.pos.z + S.H / 2, st.pos.y + S.hBase).filter((h) => h.inBand && h.zone.info.sev >= 1) : [];
-    const zoneWarn = zh.length ? `<div class="ozone" style="color:${zh[0].zone.info.color}">ZONE: ${zh[0].zone.info.label.toUpperCase()} ZONE · ${esc(zh[0].zone.name)}</div>` : '';
+    const zoneWarn = zh.length ? `<div class="ozone" style="color:${zh[0].zone.info.color}">ZONE: ${zh[0].zone.info.label.toUpperCase()} ZONE, ${esc(zh[0].zone.name)}</div>` : '';
     const warn = st.armBlocked ? 'THROTTLE UP — lower it to arm' : st.crashed ? `${st.crashed.toUpperCase()} — press R` :
       st.failsafe === 2 ? 'FAILSAFE — CONTROL LINK LOST' : st.failsafe === 1 ? 'FAILSAFE (stage 1)' :
         st.frozen ? 'VIDEO SIGNAL LOST' : cfg.physics.battery && st.armed && st.charge < 0.12 ? 'BATTERY LOW — LAND' :
           s.clearance < 0 ? 'NO LINE OF SIGHT' : '';
     $('simOsd').innerHTML = `
-      <div class="otl">${st.armed ? '<b class="arm">ARMED</b>' : 'DISARMED'} · ${(inp.mode || cfg.mode).toUpperCase()} · ${fmtT(st.t)}${st.armed ? ' · <span class="rec">● REC</span>' : ''}</div>
+      <div class="otl">${st.armed ? '<b class="arm">ARMED</b>' : 'DISARMED'}, ${(inp.mode || cfg.mode).toUpperCase()}, ${fmtT(st.t)}${st.armed ? ', <span class="rec">● REC</span>' : ''}</div>
       <div class="otr">HOME ${s.dist.toFixed(0)} m<br>AGL ${s.agl.toFixed(0)} m<br>${spd.toFixed(0)} km/h${cfg.wind.speed > 0 ? `<br>wind ${(st.windV.length() * 3.6).toFixed(0)} km/h ${compass(cfg.wind.dir)}` : ''}</div>
       <div class="obl">${links}</div>
-      <div class="obr">${cfg.physics.battery ? `<span style="color:${st.volts < 3.4 ? '#ff4d4d' : st.volts < 3.6 ? '#ffb000' : 'inherit'}">BAT ${st.volts.toFixed(2)} V · ${Math.round(st.charge * 100)}%</span><br>` : ''}THR ${(inp.throttle * 100).toFixed(0)}%<br>${s.clearance < 0 ? `LOS blocked ${(-s.clearance).toFixed(0)} m` : `LOS clear +${Math.min(s.clearance, 999).toFixed(0)} m`}</div>
+      <div class="obr">${cfg.physics.battery ? `<span style="color:${st.volts < 3.4 ? '#ff4d4d' : st.volts < 3.6 ? '#ffb000' : 'inherit'}">BAT ${st.volts.toFixed(2)} V, ${Math.round(st.charge * 100)}%</span><br>` : ''}THR ${(inp.throttle * 100).toFixed(0)}%<br>${s.clearance < 0 ? `LOS blocked ${(-s.clearance).toFixed(0)} m` : `LOS clear +${Math.min(s.clearance, 999).toFixed(0)} m`}</div>
       <div class="owarn">${warn}</div>
       ${zoneWarn}
       <div class="ocross">${st.view === 'fpv' && !st.frozen ? '+' : ''}</div>`;

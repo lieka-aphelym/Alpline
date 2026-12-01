@@ -51,7 +51,6 @@ input[type=checkbox] { accent-color: var(--accent); }
 #hud td { padding: 1px 0; }
 #hud td:last-child { text-align: right; padding-left: 14px; }
 #hud .status { font-weight: 700; text-align: center; padding: 4px; border-radius: 0; margin-bottom: 6px; }
-#hud .sep td { border-top: 1px solid var(--line); padding-top: 4px; }
 
 #pick {
   position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 0;

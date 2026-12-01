@@ -19,7 +19,7 @@ export function statusOf(S, i) {
 
 export function colorModes(S) {
   const modes = [{ id: 'status', label: 'In sight / hidden / signal lost' }];
-  for (const l of S.meta.links) modes.push({ id: 'margin:' + l.name, label: `Signal strength · ${l.name}`, lo: -10, hi: 20, unit: 'dB' });
+  for (const l of S.meta.links) modes.push({ id: 'margin:' + l.name, label: `Signal strength, ${l.name}`, lo: -10, hi: 20, unit: 'dB' });
   modes.push({ id: 'agl', label: 'Height above ground', lo: 0, hi: null, unit: 'm', invert: false });
   modes.push({ id: 'speed', label: 'Speed', lo: 0, hi: null, unit: 'km/h' });
   modes.push({ id: 'accel', label: 'Acceleration', lo: 0, hi: null, unit: 'g', dec: 1 });

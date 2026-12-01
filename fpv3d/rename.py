@@ -51,7 +51,8 @@ def strip_emoji(text: str) -> str:
 # ---------------------------------------------------------------- helpers
 
 def _loc_file(name: str) -> Path:
-    f = LOC_DIR / f"{name}.yaml"
+    from .locations import path_for
+    f = path_for(name)                     # refuses "../x" and other names that would leave the folder
     if f.exists():
         return f
     import yaml
@@ -66,8 +67,10 @@ def _loc_file(name: str) -> Path:
 
 def _set_yaml_key(path: Path, key: str, value: str, quote: bool):
     txt = path.read_text(encoding="utf-8")
-    v = '"' + value.replace('"', "'") + '"' if quote else value
-    txt, n = re.subn(rf"(?m)^{key}:.*$", f"{key}: {v}", txt, count=1)
+    from .locations import clean_title
+    v = '"' + clean_title(value) + '"' if quote else value
+    line = f"{key}: {v}"
+    txt, n = re.subn(rf"(?m)^{key}:.*$", lambda _m: line, txt, count=1)   # as it is: a \ in a title is no regex group
     if not n:
         txt = f"{key}: {v}\n" + txt
     write_atomic(path, txt)
@@ -165,6 +168,9 @@ def rename_track(scene: str, old: str, new: str, scenes_dir: Path, log=print):
     new = slug(new)
     if not TRACK_RE.match(new):
         raise ValueError("log name: letters, digits, - and _ only")
+    from .locations import LOOSE_NAME_RE
+    if not LOOSE_NAME_RE.match(scene or ""):
+        raise ValueError(f"not a scene name: {scene!r}")
     sd = scenes_dir / scene
     meta = _read_meta(sd)
     if meta is None:

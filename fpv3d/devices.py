@@ -61,4 +61,4 @@ def drone_text(d: dict) -> tuple:
     used, tot = d.get("flash_used"), d.get("flash_total")
     detail = (f"blackbox: {used / 2 ** 20:.1f} of {tot / 2 ** 20:.0f} MB used" + (" (empty)" if not used else "")
               if used is not None and tot else "blackbox on an SD card")
-    return f"● {d.get('board', '?')} · {d.get('firmware', '?')} · {d.get('port', '?')}", detail
+    return f"● {d.get('board', '?')}, {d.get('firmware', '?')} on {d.get('port', '?')}", detail

@@ -13,7 +13,7 @@ from fpv3d import paths
 from fpv3d.brand import APP_NAME
 
 from .common import APP, python_exe, unexpected
-from .style import ACC, BAD, BG, BG2, FG, FG2, GREY, MONO, MONO_B, MONO_S, OK, RULE, S, SANS, TERMINAL
+from .style import ACC, BAD, BG, BG2, FG, FG2, GREY, MONO, MONO_B, MONO_F, MONO_S, OK, RULE, S, SANS, SANS_F, TERMINAL
 from .widgets import FitLabel, Tip
 
 
@@ -76,17 +76,17 @@ class ChecksPage:
     def _checks_game(self, parent):
         outer = tk.Frame(parent, bg=BG)
         outer.pack(fill="both", expand=True, padx=S(28), pady=S(20))
-        tk.Label(outer, text="Checks", font=("Segoe UI", 26, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
+        tk.Label(outer, text="Checks", font=(SANS_F, 26, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
         tk.Label(outer, text=self.CHECKS_INTRO, font=SANS, fg=FG2, bg=BG, anchor="w", justify="left",
                  wraplength=S(900)).pack(fill="x", pady=(S(2), S(14)))
         self._libs_row(outer)
         self.check_top = row = tk.Frame(outer, bg=BG)
         row.pack(fill="x")
         self.check_btn = self.button(row, self.CHECK_LABELS[0], self.run_checks, primary=True)
-        self.check_btn.configure(font=("Consolas", 12, "bold"), padx=S(18), pady=S(8))
+        self.check_btn.configure(font=(MONO_F, 12, "bold"), padx=S(18), pady=S(8))
         self.check_btn.pack(side="left")
         self.copy_btn = self.button(row, "COPY REPORT", self.copy_check_report)
-        self.copy_btn.configure(font=("Consolas", 12, "bold"), padx=S(18), pady=S(8))
+        self.copy_btn.configure(font=(MONO_F, 12, "bold"), padx=S(18), pady=S(8))
         self.copy_btn.pack(side="left", padx=(S(10), S(24)))
         Tip(self.copy_btn, "Copy the results, to paste them in a message when something fails.")
         prog = tk.Frame(row, bg=BG)
@@ -108,10 +108,10 @@ class ChecksPage:
             inner.pack(fill="both", expand=True)
             head = tk.Frame(inner, bg=BG2)
             head.pack(fill="x")
-            tk.Label(head, text=label, font=("Segoe UI", 11, "bold"), fg=FG, bg=BG2, anchor="w").pack(side="left")
+            tk.Label(head, text=label, font=(SANS_F, 11, "bold"), fg=FG, bg=BG2, anchor="w").pack(side="left")
             res = tk.Label(head, text="–", font=MONO_B, fg=FG2, bg=BG2)
             res.pack(side="right")
-            d = tk.Label(inner, text=desc, font=("Segoe UI", 9), fg=FG2, bg=BG2, anchor="w", justify="left", wraplength=S(200))
+            d = tk.Label(inner, text=desc, font=(SANS_F, 9), fg=FG2, bg=BG2, anchor="w", justify="left", wraplength=S(200))
             d.pack(fill="x", pady=(S(4), 0))
             self.check_rows[key] = res
             self.check_cards[key] = top
@@ -164,7 +164,7 @@ class ChecksPage:
             return
         color = {"wait": FG2, "run": ACC}.get(state) or (BAD if n_bad else OK)
         text = {"wait": "–", "run": f"… {n_ok + n_bad}"}.get(state) or (
-            f"✗ {n_bad} failed" if n_bad else f"✓ {n_ok}" + (f" · {n_skip} skip" if n_skip else ""))
+            f"✗ {n_bad} failed" if n_bad else f"✓ {n_ok}" + (f", {n_skip} skip" if n_skip else ""))
         lab.configure(text=text, fg=color)
         self.check_cards[key].configure(bg={"wait": RULE, "run": ACC}.get(state) or (BAD if n_bad else OK))
 
@@ -234,7 +234,7 @@ class ChecksPage:
         if not lc:
             self.check_status.set("not run yet on this computer")
             return
-        self.check_status.set(f"last run {lc['when']} · {lc['ok']} ok · {lc['failed']} failed · {lc['skipped']} skipped"
+        self.check_status.set(f"last run {lc['when']}: {lc['ok']} ok, {lc['failed']} failed, {lc['skipped']} skipped"
                               f" ({lc['seconds']:.0f} s)", fg=BAD if lc["failed"] else FG2)
 
     def draw_check_bar(self, done, total, bad):
@@ -298,10 +298,10 @@ class ChecksPage:
         self.set_group(group, "run", nok, nbad)
         nice = name[5:].replace("_", " ") if name.startswith("test_") else name
         if state == "fail":
-            self.check_write(f"✗ {group} · {nice}\n", "bad")
+            self.check_write(f"✗ {group}: {nice}\n", "bad")
             self.check_write("   " + self.check_results[-1]["msg"].strip().replace("\n", "\n   ") + "\n")
         elif state == "skip":
-            self.check_write(f"– {group} · {nice}: {self.check_results[-1]['msg']}\n", "skip")
+            self.check_write(f"– {group}, {nice}: {self.check_results[-1]['msg']}\n", "skip")
         self.draw_check_bar(len(self.check_results), max(total, 1), any(r["state"] == "fail" for r in self.check_results))
 
     def _group_done(self, key):

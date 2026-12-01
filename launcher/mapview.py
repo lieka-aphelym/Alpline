@@ -12,7 +12,7 @@ from tkinter import ttk
 from typing import TYPE_CHECKING
 
 from .common import APP, ROOT, fmt_dur, short_day, split_name, unexpected
-from .style import ACC, BG, BG2, BG3, FG, FG2, GREY, MONO, MONO_B, MONO_S, RULE, RULE2, S, SANS
+from .style import ACC, BG, BG2, BG3, FG, FG2, GREY, MONO, MONO_B, MONO_F, MONO_S, RULE, RULE2, S, SANS
 from .widgets import FitLabel, LogoAnim, Tip
 
 
@@ -21,7 +21,7 @@ if TYPE_CHECKING:                                    # only for type hints: app.
 
 
 class Table:
-    """Locations in number order: # · name · real logs · sim logs (grey row = not built yet). Filtered by the box above."""
+    """Locations in number order: #, name, real logs, sim logs (grey row = not built yet). Filtered by the box above."""
     def __init__(self, app, parent):
         self.app = app
         self.box = tk.Frame(parent, bg=RULE, padx=1, pady=1)
@@ -62,7 +62,7 @@ class Table:
                 continue
             st = l.get("stats") or {}
             self.tv.insert("", "end", iid=l["name"], tags=() if l.get("built") else ("nb",),
-                           values=(num, self.cut(title), st.get("real", 0) or "·", st.get("sim", 0) or "·"))
+                           values=(num, self.cut(title), st.get("real", 0) or "-", st.get("sim", 0) or "-"))
         if self.app.map.selected in self.tv.get_children():
             self.tv.selection_set(self.app.map.selected); self.tv.see(self.app.map.selected)
         self.busy = False
@@ -113,7 +113,7 @@ class Card:
         self.frame = tk.Frame(parent, bg=ACC, padx=1, pady=1)
         inner = tk.Frame(self.frame, bg=BG, padx=S(12), pady=S(10)); inner.pack(fill="both")
         top = tk.Frame(inner, bg=BG); top.pack(fill="x")
-        close = tk.Button(top, text="×", command=lambda: app.select(None), font=("Consolas", 11, "bold"), relief="flat", bd=0,
+        close = tk.Button(top, text="×", command=lambda: app.select(None), font=(MONO_F, 11, "bold"), relief="flat", bd=0,
                           cursor="hand2", bg=BG, fg=FG2, activebackground=BG3, activeforeground=FG, padx=S(4), pady=0)
         close.pack(side="right")
         Tip(close, "Close: no location selected (Esc, or click an empty spot on the map)")
@@ -135,18 +135,18 @@ class Card:
             self.open_btn.configure(state="disabled"); self.fly_btn.configure(state="disabled")
             return
         num, rest = split_name(l["name"])
-        self.title.set(f"{num + ' · ' if num else ''}{(l.get('title') or rest).upper()}")
+        self.title.set(f"{num + '  ' if num else ''}{(l.get('title') or rest).upper()}")
         size = (f"route {l['corridor']['length_m'] / 1000:.1f} km" if l.get("corridor")
                 else f"{2 * l['half_size_m'] / 1000:g} × {2 * l['half_size_m'] / 1000:g} km")
         st = l.get("stats") or {}
         built = f"built {short_day(st.get('built'))}" if l.get("built") else "not built yet"
-        self.info.set(f"{size} · {l.get('resolution_m', '?'):g} m terrain · {built}")
+        self.info.set(f"{size}, {l.get('resolution_m', '?'):g} m terrain, {built}")
         parts = []
         for k in ("real", "sim"):
             n = st.get(k, 0)
             parts.append(f"{n} {k}" + (f" ({fmt_dur(st.get(k + '_s', 0))})" if n else ""))
-        last = f" · last {short_day(st['last'])}" if st.get("last") else ""
-        self.stats.set(" · ".join(parts) + last)
+        last = f", last {short_day(st['last'])}" if st.get("last") else ""
+        self.stats.set(", ".join(parts) + last)
         self.open_btn.configure(state="normal", text="[open in 3d]" if l.get("built") else "[build on the map]")
         self.fly_btn.configure(state="normal" if l.get("built") else "disabled")
 
@@ -227,20 +227,20 @@ class SwissMap:
         self.selected = app.cfg.get("selected")
         self.downloading, self.spin, self.spin_i, self._spin_job, self._resize_job, self._sharp_job = False, None, 0, None, None, None
         self.drag = None
-        self.label_font = tkfont.Font(family="Consolas", size=9, weight="bold")
+        self.label_font = tkfont.Font(family=MONO_F, size=9, weight="bold")
 
         # ---- locations list (top left)
         self.listp = tk.Frame(self.cv, bg=RULE, padx=1, pady=1)
         li = tk.Frame(self.listp, bg=BG, padx=S(10), pady=S(8)); li.pack(fill="both", expand=True)
         hdr = tk.Frame(li, bg=BG); hdr.pack(fill="x")
-        self.list_title = tk.Label(hdr, text="LOCATIONS", font=("Consolas", 9, "bold"), fg=FG, bg=BG)
+        self.list_title = tk.Label(hdr, text="LOCATIONS", font=(MONO_F, 9, "bold"), fg=FG, bg=BG)
         self.list_title.pack(side="left")
         self.fold_btn = app.button(hdr, "[–]", lambda: self.list_open(not self.open_), small=True)
         self.fold_btn.pack(side="right")
         Tip(self.fold_btn, "Fold the list to see more of the map.")
         self.list_body = tk.Frame(li, bg=BG)
         self.list_body.pack(fill="both", expand=True)
-        self.filter = tk.Entry(self.list_body, font=("Consolas", 10), fg=FG, bg=BG2, insertbackground=FG, bd=0, relief="flat",
+        self.filter = tk.Entry(self.list_body, font=(MONO_F, 10), fg=FG, bg=BG2, insertbackground=FG, bd=0, relief="flat",
                                highlightthickness=1, highlightbackground=RULE2, highlightcolor=ACC)
         self.filter.pack(fill="x", pady=(S(6), S(6)), ipady=S(3))
         self.placeholder = tk.Label(self.filter, text="filter  (Ctrl+F)", font=MONO_S, fg=GREY, bg=BG2)
@@ -265,7 +265,7 @@ class SwissMap:
                                ("−", lambda: self.zoom(1 / 1.4), "Zoom out"),
                                ("fit", self.fit_locations, "Show all your locations"),
                                ("CH", self.fit_switzerland, "Show all of Switzerland")):
-            b = tk.Button(self.zbox, text=text, command=cmd, font=("Consolas", 10 if len(text) == 1 else 8, "bold"), width=3,
+            b = tk.Button(self.zbox, text=text, command=cmd, font=(MONO_F, 10 if len(text) == 1 else 8, "bold"), width=3,
                           relief="flat", bd=0, cursor="hand2", bg=BG, fg=FG, activebackground=BG3, activeforeground=FG, pady=S(3))
             b.pack(fill="x", pady=(0, 1))
             Tip(b, tip)
@@ -560,7 +560,7 @@ class SwissMap:
             self.locs = []
             self.hint = f"locations not shown ({ex.__class__.__name__})"
         self.info.set(self.hint)
-        self.list_title.configure(text=f"LOCATIONS · {len(self.locs)}")
+        self.list_title.configure(text=f"PLACES  {len(self.locs)}")
         if self.selected not in [l["name"] for l in self.locs]:
             self.selected = None
 
@@ -851,7 +851,7 @@ class SwissMap:
                 failed = 1
             def fin():
                 self.prefetching = False
-                self.info.set(self.hint if not failed else f"{self.hint} · {failed} detail tiles missing (offline?)")
+                self.info.set(self.hint if not failed else f"{self.hint}, {failed} detail tiles missing (offline?)")
                 self.draw()
             self.app.root.after(0, fin)
         threading.Thread(target=work, daemon=True).start()

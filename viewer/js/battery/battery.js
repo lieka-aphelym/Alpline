@@ -36,12 +36,12 @@ export function initBattery({ S, $, seek, onChange }) {
     const it = [];
     if (sm.has_current) {
       it.push([`${sm.mah}`, 'mAh used', pk ? `${sm.used_pct} % of ${pk.capacity}` : 'pick the pack for %']);
-      it.push([`${sm.peak_a} A`, 'peak current', `${sm.peak_c ? `${sm.peak_c} C · ` : ''}avg ${sm.avg_a} A`]);
+      it.push([`${sm.peak_a} A`, 'peak current', `${sm.peak_c ? `${sm.peak_c} C, ` : ''}avg ${sm.avg_a} A`]);
       it.push([`${sm.wh} Wh`, 'energy', sm.seconds > 5 ? `${Math.round(sm.wh / (sm.seconds / 3600))} W average` : '']);
     }
     it.push([`${sm.min_cell.toFixed(2)} V`, 'lowest cell', sm.below_low_s > 0 ? `under ${sm.low} V for ${sm.below_low_s} s` : `under load, never below ${sm.low} V`]);
-    it.push([`${sm.end_rest_cell.toFixed(2)} V`, 'at landing', `resting · took off at ${sm.start_cell.toFixed(2)} V`]);
-    if (sm.ir_cell_mohm) it.push([`${sm.ir_cell_mohm} mΩ`, 'mΩ per cell', `${sm.ir_pack_mohm} mΩ pack · ${sm.health}${sm.chem_label ? ` for ${sm.chem_label}` : ''}`]);
+    it.push([`${sm.end_rest_cell.toFixed(2)} V`, 'at landing', `resting, took off at ${sm.start_cell.toFixed(2)} V`]);
+    if (sm.ir_cell_mohm) it.push([`${sm.ir_cell_mohm} mΩ`, 'mΩ per cell', `${sm.ir_pack_mohm} mΩ pack, ${sm.health}${sm.chem_label ? ` for ${sm.chem_label}` : ''}`]);
     if (sm.worst_sag_cell) it.push([`−${sm.worst_sag_cell.toFixed(2)} V`, 'worst cell sag', `at ${sm.peak_a} A`]);
     it.push([fmtT(sm.seconds), 'logged', sm.landing_t != null ? `${sm.landing_mah} mAh (80 %) at ${fmtT(sm.landing_t)}` : '']);
     return it.map(([v, l, s]) => `<div class="batTile"><b>${esc(v)}</b><span>${esc(l)}</span><div>${esc(s)}</div></div>`).join('');
@@ -63,14 +63,14 @@ export function initBattery({ S, $, seek, onChange }) {
     $('batSummary').innerHTML = (sm.has_current ? `<b>${sm.mah} mAh</b> used in ${fmtT(sm.seconds)}, ` : `${fmtT(sm.seconds)} logged (no current sensor), `)
       + `lowest <b class="${sm.min_cell < 3.5 ? 'bad' : sm.min_cell < 3.6 ? 'warnTxt' : ''}">${sm.min_cell.toFixed(2)} V/cell</b> under load`
       + (sm.ir_cell_mohm ? `, pack resistance <b>${sm.ir_cell_mohm} mΩ/cell</b>.` : '.')
-      + ` <span class="muted">${sm.cells}S${sm.chem_label ? ` ${sm.chem_label}` : ''}${d.meta?.craft ? ` · ${esc(d.meta.craft)}` : ''}</span>`
+      + ` <span class="muted">${sm.cells}S${sm.chem_label ? ` ${sm.chem_label}` : ''}${d.meta?.craft ? `, ${esc(d.meta.craft)}` : ''}</span>`
       + (sm.hint ? `<div class="warnTxt small">${esc(sm.hint)}</div>` : '')
       + (sm.cells_unsure ? `<div class="warnTxt small">${esc(sm.cells_unsure)}</div>` : '');
     // which pack
     const sel = $('batPack');
     sel.innerHTML = `<option value="">${d.pack ? '(no pack)' : 'which pack was it? ▾'}</option>`
       + (st.packs?.packs || []).filter((p) => !p.retired || p.id === d.pack)
-        .map((p) => `<option value="${esc(p.id)}" ${p.id === d.pack ? 'selected' : ''}>${esc(p.name)} · ${p.cells}S ${p.capacity} mAh ${p.chem_label}</option>`).join('')
+        .map((p) => `<option value="${esc(p.id)}" ${p.id === d.pack ? 'selected' : ''}>${esc(p.name)}, ${p.cells}S ${p.capacity} mAh ${p.chem_label}</option>`).join('')
       + '<option value="+">+ new pack…</option>';
     sel.classList.toggle('ask', !d.pack);
     $('batTiles').innerHTML = tiles(sm);
@@ -85,7 +85,7 @@ export function initBattery({ S, $, seek, onChange }) {
     // the pack's notes (newest 3) and a quick note tied to this flight
     $('batNoteBox').classList.toggle('hidden', !pk);
     $('batNotes').innerHTML = pk?.notes?.length ? `<b>Notes</b>: ` + pk.notes.slice(0, 3).map((n) =>
-      `<div class="${n.level === 'retire' ? 'bad' : n.level === 'check' ? 'warnTxt' : 'muted'}">${esc(n.when)} · ${esc(n.label)}${n.text ? ` – ${esc(n.text)}` : ''}${n.flight === st.fid ? ' (this flight)' : ''}</div>`).join('')
+      `<div class="${n.level === 'retire' ? 'bad' : n.level === 'check' ? 'warnTxt' : 'muted'}">${esc(n.when)}, ${esc(n.label)}${n.text ? ` – ${esc(n.text)}` : ''}${n.flight === st.fid ? ' (this flight)' : ''}</div>`).join('')
       + (pk.notes.length > 3 ? `<div class="muted">and ${pk.notes.length - 3} more on the packs page</div>` : '') : '';
   }
 
@@ -137,7 +137,7 @@ export function initBattery({ S, $, seek, onChange }) {
       tEnd: Math.max(S.track.t[S.track.n - 1], st.d.t.at(-1)) });
     const v = st.chart.valueAt(tnow);
     $('batAt').innerHTML = v ? `at ${fmtT(tnow)}: <b class="volt">${v.cell.toFixed(2)} V/cell</b>`
-      + (st.d.summary.has_current ? ` · <b class="cur">${v.amps.toFixed(0)} A</b> · ${Math.round(v.mah)} mAh` : '') : '';
+      + (st.d.summary.has_current ? `, <b class="cur">${v.amps.toFixed(0)} A</b>, ${Math.round(v.mah)} mAh` : '') : '';
   }
   strip.addEventListener('click', (e) => {
     if (!st.chart) return;
@@ -163,7 +163,7 @@ export async function askPacks(box, fids) {
   const div = document.createElement('div');
   div.className = 'batAsk';
   const opts = packs.packs.filter((p) => !p.retired)
-    .map((p) => `<option value="${esc(p.id)}" ${p.id === packs.last_pack ? 'selected' : ''}>${esc(p.name)} · ${p.cells}S ${p.capacity} ${p.chem_label}</option>`).join('');
+    .map((p) => `<option value="${esc(p.id)}" ${p.id === packs.last_pack ? 'selected' : ''}>${esc(p.name)}, ${p.cells}S ${p.capacity} ${p.chem_label}</option>`).join('');
   div.innerHTML = `<b>Which pack did you fly?</b> <span class="muted">(${fids.length} flight${fids.length > 1 ? 's' : ''} with battery data)</span>
     <div class="row"><select aria-label="Pack">${opts}<option value="+">+ new pack…</option><option value="">not now</option></select><button class="primary">[save]</button></div>
     <div class="row hidden newp"><input aria-label="Pack name" placeholder="name" value="pack ${packs.packs.length + 1}"> <select class="c" aria-label="Cells">${[2, 3, 4, 5, 6, 8].map((c) => `<option ${c === 6 ? 'selected' : ''}>${c}</option>`).join('')}</select>S
@@ -182,9 +182,9 @@ export async function askPacks(box, fids) {
         pid = (await post('/api/battery/pack', { name: np.querySelector('input').value, cells: +np.querySelector('.c').value,
           capacity: +np.querySelector('.cap').value, chemistry: np.querySelector('.chem').value })).pack.id;
       }
-      const name = sel.value === '+' ? div.querySelector('.newp input').value : sel.options[sel.selectedIndex].text.split(' · ')[0];
+      const name = sel.value === '+' ? div.querySelector('.newp input').value : sel.options[sel.selectedIndex].text.split(', ')[0];
       await post('/api/battery/assign', { flights: fids, pack: pid });
-      div.innerHTML = `<span class="ok">saved: ${fids.length} flight${fids.length > 1 ? 's' : ''} → ${esc(name)}</span> · <a href="packs.html">[packs]</a>`;
+      div.innerHTML = `<span class="ok">saved: ${fids.length} flight${fids.length > 1 ? 's' : ''} → ${esc(name)}</span>, <a href="packs.html">[packs]</a>`;
     } catch (e) { div.querySelector('.msg').textContent = e.message; }
   };
 }
