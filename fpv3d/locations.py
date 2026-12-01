@@ -89,7 +89,22 @@ DEFAULT_LINKS = """links:
 """
 
 
+def clean_title(title: str) -> str:
+    """A title as it can sit between double quotes in the YAML file: no " (it would end the text), no \\ (it would
+    swallow the closing quote and leave the file unreadable), no line breaks or other control characters, one line of
+    at most 120 characters (audit of 30 Nov 2026, S6)."""
+    t = re.sub(r"[\x00-\x1f\x7f]+", " ", str(title)).replace('"', "'").replace("\\", "/")
+    return re.sub(r"\s{2,}", " ", t).strip()[:120]
+
+
+LOOSE_NAME_RE = re.compile(r"^[\w-]{1,80}$")       # an existing name: older files may have capitals or longer names
+
+
 def path_for(name: str) -> Path:
+    """locations/<name>.yaml. A name with anything but letters, digits, _ and - is refused: names come from requests,
+    and "../x" or "C:/x" must never reach a file outside the folder (audit of 30 Nov 2026, S3)."""
+    if not LOOSE_NAME_RE.match(name or ""):
+        raise ValueError(f"not a location name: {name!r}")
     return LOC_DIR / f"{name}.yaml"
 
 
@@ -150,7 +165,7 @@ def write_location(name: str, title: str, center, pilot=None, half_size_m=2500, 
     m = _mode.current()
     LOC_DIR.mkdir(exist_ok=True)
     text = TEMPLATE.format(
-        name=name, title=(title or name).replace('"', "'"), clat=center[0], clon=center[1],
+        name=name, title=clean_title(title or name), clat=center[0], clon=center[1],
         plat=pilot[0], plon=pilot[1], half=half_size_m, antenna=antenna_height_m,
         res=resolution_m, surface=surface, links=links, mode=m, **MODE_OPTS[m])
     if corridor:
@@ -164,8 +179,44 @@ def write_location(name: str, title: str, center, pilot=None, half_size_m=2500, 
     return out
 
 
+DATE_IN_NAME = re.compile(r"(20\d\d)-?([01]\d)-?([0-3]\d)")
+
+
+def scene_brief(scene_dir: Path) -> Optional[dict]:
+    """What the places page and the launcher say about a built place, from its scene.json: when it was built, its real
+    flights (training flights apart) and the day of the last one, its drone zones (how many, of which kind, how old the
+    copy is), how far the video reaches, how much is in sight at 30 m, the pilot's ground height. None when not built.
+    A flight's day comes from its name (live and blackbox logs carry it), else from its file's date."""
+    import json
+    import time
+    try:
+        m = json.loads((scene_dir / "scene.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    tracks = m.get("tracks") or []
+    real = [t for t in tracks if "_sim_" not in t.get("name", "") and "/sim/" not in t.get("source", "").replace("\\", "/")]
+    days = []
+    for t in real:
+        d = DATE_IN_NAME.search(t.get("name", ""))
+        if d:
+            days.append("-".join(d.groups()))
+        else:
+            try:
+                days.append(time.strftime("%Y-%m-%d", time.localtime((scene_dir / t.get("file", "")).stat().st_mtime)))
+            except OSError:
+                pass
+    z = m.get("geozones") or {}
+    links = m.get("links") or [{}]
+    link = links[min(int(m.get("primary_link") or 0), len(links) - 1)]
+    seen = next((1 - l["blocked"] for l in m.get("los_layers") or [] if l.get("agl") == 30 and "blocked" in l), None)
+    return dict(built=m.get("generated"), flights=len(real), training=len(tracks) - len(real), last_flown=max(days, default=None),
+                zones=z.get("count"), zone_kinds=z.get("counts") or {}, zones_fetched=z.get("fetched"),
+                range_m=link.get("range_m"), seen30=seen, ground=(m.get("pilot") or {}).get("ground"),
+                buildings=(m.get("buildings") or {}).get("count"))
+
+
 def list_locations(scenes_dir: Path):
-    """Summaries of all location files (+ whether a scene was built) for the map page."""
+    """Summaries of all location files (+ whether a scene was built, and what it holds) for the map page."""
     from .config import LocationConfig
     from .geo import unproject, wgs84_to_lv95
     res = []
@@ -186,7 +237,7 @@ def list_locations(scenes_dir: Path):
                 corridor=None if c.corridor is None else dict(
                     width_m=c.corridor.width, length_m=round(c.corridor.length_m),
                     points=[[float(v) for v in unproject(e, n, c.crs)] for e, n in c.corridor.points]),
-                built=(scenes_dir / c.name / "scene.json").exists()))
+                built=(scenes_dir / c.name / "scene.json").exists(), brief=scene_brief(scenes_dir / c.name)))
         except Exception as ex:  # a broken file shouldn't break the map
             res.append(dict(file=f.name, name=f.stem, error=str(ex)))
     return res

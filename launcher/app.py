@@ -23,7 +23,7 @@ from .mapview import SwissMap
 from .phone import PhonePage
 from .server import ServerMixin
 from .settings import SettingsPage
-from .style import ACC, BAD, BG, BG2, BG3, FG, FG2, MONO, MONO_B, OK, RULE, S, SANS, TERMINAL, WARN
+from .style import ACC, BAD, BG, BG2, BG3, FG, FG2, MONO, MONO_B, MONO_F, OK, RULE, S, SANS, SANS_F, TERMINAL, WARN
 from .widgets import Btn, PAGES
 
 
@@ -126,7 +126,7 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
         st.configure("L.Treeview", background=BG2, fieldbackground=BG2, foreground=FG, font=MONO, rowheight=S(21),
                      borderwidth=0, relief="flat")
         st.map("L.Treeview", background=[("selected", ACC)], foreground=[("selected", "#000")])
-        st.configure("L.Treeview.Heading", background=BG, foreground=FG2, font=("Consolas", 9, "bold"), relief="flat",
+        st.configure("L.Treeview.Heading", background=BG, foreground=FG2, font=(MONO_F, 9, "bold"), relief="flat",
                      borderwidth=0)
         st.map("L.Treeview.Heading", background=[("active", BG3)])
         st.layout("L.Treeview", [("L.Treeview.treearea", {"sticky": "nswe"})])
@@ -140,7 +140,7 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
         if TERMINAL:
             lab = tk.Label(f, text=f"┤ {title.upper()} ├", font=MONO_B, fg=ACC, bg=BG)
         else:
-            lab = tk.Label(f, text=title[:1].upper() + title[1:].lower(), font=("Segoe UI", 12, "bold"), fg=FG, bg=BG)
+            lab = tk.Label(f, text=title[:1].upper() + title[1:].lower(), font=(SANS_F, 12, "bold"), fg=FG, bg=BG)
         lab.pack(side="left")
         tk.Frame(f, bg=RULE, height=1).pack(side="left", fill="x", expand=True, padx=(S(8), 0), pady=(S(2), 0))
         return lab
@@ -161,8 +161,8 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
         self.map.card.show(self.map.current())
         self.home.refresh()
         built = [l for l in locs if l.get("built")]
-        self.map.list_foot.set(f"{len(built)}/{len(locs)} built" + (" · ready offline" if built and len(built) == len(locs)
-                                                                    else " · built ones work offline" if built else ""))
+        self.map.list_foot.set(f"{len(built)}/{len(locs)} built" + (", ready offline" if built and len(built) == len(locs)
+                                                                    else ", built ones work offline" if built else ""))
         self.show_devices()
         if quiet and self.online is not None:
             return
@@ -234,7 +234,7 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
         if TERMINAL:
             self.section(title, col)
         else:
-            tk.Label(col, text=title[:1].upper() + title[1:].lower(), font=("Segoe UI", 26, "bold"), fg=FG, bg=BG,
+            tk.Label(col, text=title[:1].upper() + title[1:].lower(), font=(SANS_F, 26, "bold"), fg=FG, bg=BG,
                      anchor="w").pack(fill="x", pady=(0, S(4)))
         if intro:
             tk.Label(col, text=intro, font=SANS, fg=FG2, bg=BG, justify="left", anchor="w",

@@ -171,10 +171,10 @@ export function createBuildProgress({ map, toWGS, el }) {
       let dl = null;
       for (const t of st.tiles.values()) { if (t.state in c) c[t.state]++; if (t.state === 'download') dl = t; }
       const ok = c.cached + c.done + c.raw + c.empty;
-      el.stats.innerHTML = `<b>${KIND[st.kind]?.label || st.kind} ${st.res} m</b> · ${ok}/${st.tiles.size} km²<br>`
+      el.stats.innerHTML = `<b>${KIND[st.kind]?.label || st.kind} ${st.res} m</b>, ${ok}/${st.tiles.size} km²<br>`
         + [c.cached && `${c.cached} already cached`, c.raw && `${c.raw} from earlier downloads`, c.done && `${c.done} downloaded`,
-          dl && `1 downloading (${Math.round(dl.target)}%)`, c.empty && `${c.empty} without data`].filter(Boolean).join(' · ')
-        + (st.bytesLive ? `<br>${fmtMB(st.bytesLive)} received${st.speed > 1e3 && dl ? ` · ${fmtMB(st.speed)}/s` : ''}` : '');
+          dl && `1 downloading (${Math.round(dl.target)}%)`, c.empty && `${c.empty} without data`].filter(Boolean).join(', ')
+        + (st.bytesLive ? `<br>${fmtMB(st.bytesLive)} received${st.speed > 1e3 && dl ? `, ${fmtMB(st.speed)}/s` : ''}` : '');
     } else if (status === 'done') {
       el.stats.textContent = st.bytes ? `${fmtMB(st.bytes)} downloaded this time` : 'Everything came from the cache';
     } else if (!['terrain', 'ortho'].includes(st.phase)) el.stats.textContent = '';

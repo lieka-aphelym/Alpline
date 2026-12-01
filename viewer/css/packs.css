@@ -1,7 +1,7 @@
 /* the battery packs page (packs.html) */
 html:has(body.packsPage), body.packsPage { height: auto !important; overflow: auto !important; position: static; }
 body.packsPage { background: var(--t-bg); color: var(--t-fg); font-family: system-ui, "Segoe UI", sans-serif; }
-.packsPage main { max-width: 1100px; margin: 24px auto 60px; padding: 0 16px; }
+.packsPage main { max-width: 1400px; margin: 24px auto 60px; padding: 0 16px; }
 .pkHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pkHead h1 { font: 700 22px var(--mono); letter-spacing: .5px; margin: 0; display: flex; align-items: center; gap: 10px; }
 .pkHead h1 small { font: 400 12px var(--mono); color: var(--t-fg2); }
@@ -21,6 +21,8 @@ table.pk tr.click { cursor: pointer; }
 table.pk tr.click:hover td { background: var(--t-bg2); }
 table.pk td.num { text-align: right; white-space: nowrap; }
 table.pk .flag { color: var(--warn, #ffb000); font-family: system-ui, sans-serif; font-size: 12px; white-space: normal; }
+/* the advice column: wide enough to read (it was squeezed to a few letters a line) */
+table.pk td.flag:not(.num) { min-width: 240px; }
 table.pk .retired { color: var(--t-fg2); font-size: 11px; border: 1px solid var(--t-rule2); padding: 0 4px; margin-left: 4px; }
 table.pk select { max-width: 160px; }
 table.pk select.ask { border-color: var(--t-acc); color: var(--t-acc); }

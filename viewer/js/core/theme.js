@@ -48,7 +48,7 @@
       x.addEventListener('click', function () { bar.remove(); bar = null; });
       bar.append(t, r, x); document.body.appendChild(bar);
     }
-    bar.firstChild.textContent = 'Something went wrong: ' + msg + ' · details saved on the computer in logs/errors.txt';
+    bar.firstChild.textContent = 'Something went wrong: ' + msg + ', details saved on the computer in logs/errors.txt';
   }
   window.addEventListener('error', function (e) {
     if (e.target && e.target !== window) return;                    // a missing image or tile: not a program error

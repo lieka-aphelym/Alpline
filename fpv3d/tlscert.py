@@ -7,12 +7,18 @@ certificate > CA certificate, then pick alpline-ca.crt); from then on the phone 
 
 The CA (cache/tls/ca.*) is made once and kept; the server certificate is remade whenever this PC's network
 addresses change (a new hotspot), signed by the same CA, so the phone keeps trusting it.
+
+A phone that trusts a CA trusts whatever it signs. So the CA is limited by "name constraints" to the private network
+addresses and to localhost / *.local: even if its key left this computer, it could not pass for a bank or a mail
+site on the phone. CAs made before 30 Nov 2026 have no such limit; `limited()` tells, and `renew()` replaces one
+(the phone must then install the new one). The keys are readable by their owner only, and backups leave them out.
 """
 from __future__ import annotations
 
 import datetime as dt
 import ipaddress
 import json
+import os
 from pathlib import Path
 
 from .locations import ROOT
@@ -37,9 +43,56 @@ def _key():
 
 
 def _save_key(k, path: Path):
+    """Write a private key readable by its owner only (on Linux / a Raspberry Pi: mode 600; Windows keeps files in the
+    user's own profile private already)."""
     from cryptography.hazmat.primitives import serialization
-    path.write_bytes(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
-                                     serialization.NoEncryption()))
+    data = k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+                           serialization.NoEncryption())
+    path.unlink(missing_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+
+
+# what the CA may vouch for: the private networks a hotspot or home Wi-Fi uses, loopback, link-local, and names
+# that only exist on the local network
+LOCAL_NETS = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16")
+LOCAL_NAMES = ("localhost", "local")
+
+
+def _constraints():
+    from cryptography import x509
+    return x509.NameConstraints(
+        permitted_subtrees=[x509.DNSName(n) for n in LOCAL_NAMES] + [x509.IPAddress(ipaddress.ip_network(n)) for n in LOCAL_NETS],
+        excluded_subtrees=None)
+
+
+def limited(cert=None) -> bool:
+    """Does the CA (this one, or the one on disk) carry the local-only limit? False when there is none on disk."""
+    from cryptography import x509
+    if cert is None:
+        if not CA_CRT.exists():
+            return False
+        cert = x509.load_pem_x509_certificate(CA_CRT.read_bytes())
+    try:
+        cert.extensions.get_extension_for_class(x509.NameConstraints)
+        return True
+    except x509.ExtensionNotFound:
+        return False
+
+
+def renew(ips) -> tuple:
+    """Replace the CA (and the server certificate) by a new, limited one. The phone must install it again."""
+    for f in (CA_CRT, CA_KEY, SRV_CRT, SRV_KEY, SRV_META):
+        f.unlink(missing_ok=True)
+    return ensure(ips)
+
+
+def local_only(ips) -> list:
+    """The addresses a limited CA may vouch for. Any other (a VPN's 100.x, a public address) in the certificate
+    would make the phone refuse the whole certificate, so they are left out of it."""
+    nets = [ipaddress.ip_network(n) for n in LOCAL_NETS]
+    return [i for i in ips if any(ipaddress.ip_address(i) in n for n in nets)]
 
 
 def _load_key(path: Path):
@@ -64,6 +117,8 @@ def _ca():
             .add_extension(x509.KeyUsage(digital_signature=True, key_cert_sign=True, crl_sign=True, content_commitment=False,
                                          key_encipherment=False, data_encipherment=False, key_agreement=False,
                                          encipher_only=False, decipher_only=False), critical=True)
+            .add_extension(_constraints(), critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
             .sign(key, hashes.SHA256()))
     _save_key(key, CA_KEY)
     CA_CRT.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
@@ -75,12 +130,14 @@ def ensure(ips) -> tuple:
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+    ca_cert, ca_key = _ca()
     ips = sorted(set(ips) | {"127.0.0.1"})
+    if limited(ca_cert):
+        ips = local_only(ips)
     try:
         meta = json.loads(SRV_META.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         meta = {}
-    ca_cert, ca_key = _ca()
     now = dt.datetime.now(dt.timezone.utc)
     if (meta.get("ips") == ips and SRV_CRT.exists() and SRV_KEY.exists()
             and dt.datetime.fromisoformat(meta.get("until", "2000-01-01T00:00:00+00:00")) > now + dt.timedelta(days=7)):
@@ -95,6 +152,7 @@ def ensure(ips) -> tuple:
             .add_extension(x509.SubjectAlternativeName(san), critical=False)
             .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
             .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
             .sign(ca_key, hashes.SHA256()))
     _save_key(key, SRV_KEY)
     SRV_CRT.write_bytes(cert.public_bytes(serialization.Encoding.PEM) + CA_CRT.read_bytes())   # chain: server + CA

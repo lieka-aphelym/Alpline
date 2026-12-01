@@ -4,6 +4,7 @@ The server runs on this computer; the risks are (1) a website open in your brows
 (2) another device on the Wi-Fi when sharing with the phone, (3) a request reaching files outside the pages."""
 import http.client
 import json
+import os
 import socketserver
 import sys
 import threading
@@ -139,6 +140,25 @@ def test_phone_needs_pin_everywhere():
         server.SHARE.clear(); server.SHARE.update(old)
 
 
+def test_phone_on_plain_http_goes_to_the_secure_page():
+    """While the https page runs, another device on plain http is sent there before any PIN is asked or checked,
+    so the PIN never crosses the Wi-Fi in clear again; posts are refused; the certificate stays reachable."""
+    old = dict(server.SHARE)
+    try:
+        server.SHARE.update(on=True, pin="424242", https_port=65000)
+        c = http.client.HTTPConnection("127.0.0.1", phone_port(), timeout=10)
+        c.request("GET", "/viewer/?k=424242", headers={"Host": "evil.example:8000"})
+        r = c.getresponse(); r.read(); c.close()
+        assert r.status == 308
+        loc = r.getheader("Location")
+        assert loc.startswith("https://") and ":65000/viewer/?k=424242" in loc and "evil.example" not in loc
+        st, _ = phone("POST", "/api/build", b'{"name":"x"}', {"Content-Type": "application/json"})
+        assert st == 403
+        assert phone("GET", "/api/ca.crt")[0] in (200, 404)        # public: never redirected
+    finally:
+        server.SHARE.clear(); server.SHARE.update(old)
+
+
 def test_pin_guessing_is_slowed_down():
     old = dict(server.SHARE)
     try:
@@ -227,3 +247,41 @@ if __name__ == "__main__":
             except Exception as ex:
                 fails += 1; print(f"  FAIL  {name}: {ex!r}")
     sys.exit(1 if fails else 0)
+
+
+def test_scenes_never_reach_outside_their_folder():
+    """/scenes/<path> serves files of the scenes folder only: an absolute path ("C:/..." on Windows, "//etc/..." on
+    Linux), "..", or an encoded colon all answer 404 and read nothing else on the disk (audit of 30 Nov 2026, S1)."""
+    secret = _TMP / "secret_outside.txt"
+    secret.write_text("SECRET-OUTSIDE-SCENES")
+    (_TMP / "scenes").mkdir(exist_ok=True)
+    a = secret.resolve().as_posix()
+    for path in (f"/scenes/{a}", f"/scenes//{a.lstrip('/')}", "/scenes/../secret_outside.txt",
+                 "/scenes/%2e%2e/secret_outside.txt", f"/scenes/{a.replace(':', '%3A')}"):
+        st, raw, _ = req("GET", path)
+        assert b"SECRET-OUTSIDE" not in raw and st == 404, (path, st)
+
+
+def test_names_from_requests_stay_in_their_folders():
+    """Names that come with a request never point outside their folder, and a title can't break its file (S2, S3, S6)."""
+    import pytest
+    import yaml
+    from fpv3d import locations, rename, trash
+    from fpv3d.server import inside
+    base = _TMP / "scenes"
+    assert inside(base, "a/b.json") == (base / "a" / "b.json").resolve()
+    # an absolute path of this system; on Linux "C:/..." is only an odd folder name inside the base, which is fine
+    outside = ("../x", "/etc/passwd", "a/../../x") + (("C:/Windows/win.ini",) if os.name == "nt" else ())
+    for bad in outside:
+        assert inside(base, bad) is None, bad
+    for bad in ("../x", "C:/x", "a/b", "", "x" * 100):
+        with pytest.raises(ValueError):
+            locations.path_for(bad)
+        with pytest.raises(ValueError):
+            trash.delete_track(bad, "f", base)
+        with pytest.raises(ValueError):
+            rename.rename_track(bad, "f", "g", base)
+    assert locations.path_for("001_AMC_old-1").name == "001_AMC_old-1.yaml"     # older names still work
+    t = locations.clean_title('Ridge "north"\\\nline two\t\\1')            # a quote, a \ then a line break, a tab, \1
+    assert t == "Ridge 'north'/ line two /1", t
+    assert yaml.safe_load(f'title: "{t}"')["title"] == t                         # it reads back as written

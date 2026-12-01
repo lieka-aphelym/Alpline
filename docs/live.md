@@ -2,16 +2,16 @@
 
 [← back to the README](../README.md)
 
-The *Live flight* section of the *[fly]* tab shows the drone live on the 3D map from your radio's telemetry (ELRS / CRSF), warns the pilot before he flies into a zone without line of sight, and marks the last known position plus a likely impact zone if the link is lost.
+The *Fly* mode (F2) shows the drone live on the 3D map from your radio's telemetry (ELRS / CRSF), warns the pilot before he flies into a zone without line of sight, and marks the last known position plus a likely impact zone if the link is lost.
 
 **Setup (EdgeTX, e.g. RadioMaster TX15)**
 1. Install the serial library once: `pip install pyserial`.
 2. On the radio, set *SYS → Hardware → USB-VCP* to **Telemetry mirror** (EdgeTX 2.9+; the menu name can differ slightly between versions).
 3. Plug the radio in USB and choose **USB Serial (VCP)** when it asks.
-4. In the viewer, open *[fly]*, click *[refresh]*, pick the port and click *[connect]*. Connect while the drone is still on the ground: its GPS altitude is then calibrated against the terrain. You can also type an altitude correction yourself.
+4. In the viewer, open *Fly* (F2), click *Connection* on the field page (or use the panel on a narrow screen), *refresh*, pick the port and click *[connect]*. Connect while the drone is still on the ground: its GPS altitude is then calibrated against the terrain. You can also type an altitude correction yourself.
 
 **On several screens at once.** The radio is plugged into one computer, but any page of the same server can show
-the flight: the computer, your phone, a spotter's phone. Open the location on the other screen, in *[fly]*: it says
+the flight: the computer, your phone, a spotter's phone. Open the location on the other screen, in *Fly*: it says
 *A flight is live here* and offers **[follow this flight]**. Each screen has its own camera and its own warnings
 (sounds included), and the bar at the bottom says how many screens show the flight. **[stop following]** only
 stops this screen; **[end the flight]** stops the radio link for everyone, and saves it if *Save the flight when
@@ -28,7 +28,7 @@ disconnecting* is ticked on that screen. While a flight is live, *[connect]* on 
 
   The voice always says the reason first, then one action. When the warning goes on, it only repeats the action ("Climb 35", "Turn left now"). Directions are from the drone's direction of flight: *bear left/right* (a small turn), *turn left/right*, *turn back*. A coloured box at the top of the screen shows the same thing for a spotter (title, action, seconds and metres), with a small clock dial for the escape direction.
 
-  **Command sounds.** Under *[fly] → Warnings → Alerts* you choose *Sounds + voice the first time* (default: the sentence once when something new happens, then only the sound repeats), *Sounds only*, *Voice + beeps* (the sentences and plain beeps) or *Off*. Each command has its own sound, and it repeats faster when it gets closer (every 1.6 s ahead, 0.7 s close):
+  **Command sounds.** Under *Settings → Warnings → Alerts* you choose *Sounds + voice the first time* (default: the sentence once when something new happens, then only the sound repeats), *Sounds only*, *Voice + beeps* (the sentences and plain beeps) or *Off*. Each command has its own sound, and it repeats faster when it gets closer (every 1.6 s ahead, 0.7 s close):
   - climb: a rising sweep (twice = climb more than 40 m). It repeats faster than the other sounds (every 0.9 s, 0.6 s when close) for as long as you still have to climb; with no line of sight the buzz only comes every 3rd time. In *Sounds + voice the first time* mode, the voice says "Climb" after every three sweeps
   - left / right: a double tick in that ear only (use stereo earbuds)
   - turn back: two falling tones, left then right

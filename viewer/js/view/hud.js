@@ -32,13 +32,13 @@ export function createHud({ S, $, fmtDist }) {
       const col = m == null ? '#8b96a8' : m < 0 ? '#ff2d55' : m < 10 ? '#ffb000' : '#3ddc84';
       const w = m == null ? 0 : Math.max(3, Math.min(100, (m / 40) * 100));
       return `<div class="sig"><div class="h"><span>${esc(name)}</span><span><b style="color:${col}">${m == null ? '–' : `${m.toFixed(0)} dB`}</b>`
-        + `${lq != null ? `<span class="muted"> · LQ ${lq}</span>` : ''}</span></div><i class="bar"><i style="width:${w}%;background:${col}"></i></i></div>`;
+        + `${lq != null ? `<span class="muted">, LQ ${lq}</span>` : ''}</span></div><i class="bar"><i style="width:${w}%;background:${col}"></i></i></div>`;
     }).join('');
     // drone zone: only when inside one
     let zone = '';
     if (S.zones && tr.zoneSev && tr.zoneIdx[i] >= 0) {
       const zs = S.zones.zones[tr.zoneIdx[i]];
-      zone = `<div class="zone" style="border-color:${zs.info.color};color:${zs.info.color}">${zs.info.label} · <span>${esc(zs.name)}</span></div>`;
+      zone = `<div class="zone" style="border-color:${zs.info.color};color:${zs.info.color}">${zs.info.label}, <span>${esc(zs.name)}</span></div>`;
     }
     // details (collapsed by default)
     const more = [];
@@ -55,7 +55,7 @@ export function createHud({ S, $, fmtDist }) {
       more.push([label, `${Math.round(v[i] * 10) / 10}${unit ? ` ${unit}` : ''}`]);
     }
     const t = Math.max(0, (tr.t?.[i] ?? 0) - (tr.t?.[0] ?? 0)), clock = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-    $('hud').innerHTML = `<div class="fhead"><span class="lbl">Flight · ${clock}</span>`
+    $('hud').innerHTML = `<div class="fhead"><span class="lbl">Flight, ${clock}</span>`
       + `<span class="status" style="color:${st.css}"><i style="background:${st.css}"></i>${st.label}</span></div>
       <div class="tiles">${tile(fmtDist(tr.dist[i]), 'distance')}${tile(`${tr.agl[i]?.toFixed(0)}<small> m</small>`, 'height')}${tile(speed, 'speed')}</div>
       ${zone}<div class="sigs">${sig}</div>

@@ -314,9 +314,16 @@ class H(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):          # Overpass API (OpenStreetMap buildings)
         from fpv3d.geo import lv95_to_wgs84 as l2w
-        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        q = urllib.parse.unquote_plus(self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode())
         els = []
-        for i, (e0, n0, e1, n1, hh) in enumerate(VILLAGE):
+        if "highway" in q:      # roads: a main road running east along the village, a footpath north, a road in a tunnel
+            for i, (kind, pts, tags) in enumerate([
+                    ("secondary", [(VILLAGE[0][0] - 300, VILLAGE[0][1] - 20), (VILLAGE[0][0] + 300, VILLAGE[0][1] - 20)], {}),
+                    ("footway", [(VILLAGE[0][0], VILLAGE[0][1] - 20), (VILLAGE[0][0], VILLAGE[0][1] + 400)], {}),
+                    ("primary", [(VILLAGE[0][0] - 50, VILLAGE[0][1]), (VILLAGE[0][0] + 50, VILLAGE[0][1])], {"tunnel": "yes"})]):
+                geom = [dict(zip(("lat", "lon"), map(float, l2w(e, n)))) for e, n in pts]
+                els.append(dict(type="way", id=5000 + i, tags=dict(highway=kind, **tags), geometry=geom))
+        for i, (e0, n0, e1, n1, hh) in enumerate([] if "highway" in q else VILLAGE):
             ring = [(e0, n0), (e1, n0), (e1, n1), (e0, n1), (e0, n0)]
             geom = [dict(zip(("lat", "lon"), map(float, l2w(e, n)))) for e, n in ring]
             tags = {"building": "house" if hh < 12 else "apartments"}

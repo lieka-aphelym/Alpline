@@ -26,16 +26,16 @@ KINDS = {
                 "your logs, blackbox downloads and live recordings, and the flights shown in 3D"),
     "training": ("Training flights", "saved in the simulator", "flights saved in the simulator"),
     "scenes": ("Built 3D scenes", "terrain, photos, signal maps",
-               "terrain, photos and signal maps; rebuild them from the locations "
+               "terrain, photos and signal maps; rebuild them from the places "
                "(flights shown in 3D go with them, their log files stay)"),
     "cache": ("Downloaded maps", "terrain and photo tiles",
               "terrain and photo tiles (swisstopo, and the worldwide model abroad) kept to build faster; "
               "downloaded again when needed"),
-    "locations": ("Locations", "location files (+ their scenes)",
-                  "your location files with their radio setup (their 3D scenes go too)"),
+    "locations": ("Places", "place files (+ their scenes)",
+                  "your place files with their radio setup (their 3D scenes go too)"),
     "packs": ("Battery packs", "names, capacity, health history",
               "your packs (name, cells, capacity), which pack flew which flight, charger entries"),
-    "deleted": ("Deleted items", "kept to restore them", "locations you deleted, kept so you could restore them"),
+    "deleted": ("Deleted items", "kept to restore them", "places you deleted, kept so you could restore them"),
     "applogs": ("App logs", "error and server logs", "error and server logs, check screenshots"),
     "settings": ("Launcher settings", "back to the defaults",
                  "port, Full/Lite mode and the other choices (back to the defaults)"),
@@ -216,7 +216,10 @@ def backup(dest: Path, kinds=None, root: Path = DATA, progress=None) -> dict:
     files = {}
     for k in kinds:
         for f in _files(k, root):
-            files[f.relative_to(root).as_posix()] = f
+            name = f.relative_to(root).as_posix()
+            if name.startswith("cache/tls/"):      # the phone certificate's keys never leave this computer
+                continue
+            files[name] = f
     lists = {}                     # without the scenes: each scene's flights list, so a rebuild shows them again
     if "scenes" not in kinds and ("flights" in kinds or "training" in kinds):
         for f in (root / "scenes").glob("*/scene.json") if (root / "scenes").exists() else []:

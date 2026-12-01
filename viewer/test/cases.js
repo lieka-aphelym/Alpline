@@ -10,6 +10,9 @@ import { telName } from '../js/view/hud.js';
 import { createBatteryWatch } from '../js/battery/batwarn.js';
 import { turnRate, predict, glideLeft, GLIDE_MS } from '../js/drone/glide.js';
 import { createLinkWatch } from '../js/drone/linkwatch.js';
+import { flightKind, flightLabel, groupFlights } from '../js/view/flightlist.js';
+import { shortDay, splitName, placeTitle, zoneDays, zoneWord, placeState } from '../js/map/places.js';
+import { contourSegments, ringStep, spotHeights, placeLabel, clampView, fmtCoord, smoothGrid, steepness, contourInterval, hillshade } from '../js/view/flatmap.js';
 
 // ------------------------------------------------------------ fakes
 // Terrain flat at 1000 m. The scene is 2000 x 2000 m. East of x = 1000 a hill blocks the view: no line of sight
@@ -307,7 +310,7 @@ test('radio: a digital system reaches the range its maker gives, and is recognis
     ok(Math.abs(km - pr.km) / pr.km < 0.05, `${pr.label}: ${km.toFixed(2)} km, rated ${pr.km} km`);
     eq(presetIndex({ freq_mhz: 5800, ...v }), PRESETS.video.indexOf(pr), pr.label);
   }
-  const o4 = PRESETS.video.find((x) => x.label?.startsWith('DJI O4 Air Unit · CE'));
+  const o4 = PRESETS.video.find((x) => x.label?.startsWith('DJI O4 Air Unit, CE'));
   ok(rangeFor(linkBudget(presetValues(o4, 5800, 'video').values), 5800) > 5 * rangeFor(linkBudget(presetValues(PRESETS.video[0], 5800, 'video').values), 5800),
     'the O4 reaches far beyond 25 mW analog');
 });
@@ -335,6 +338,76 @@ test('live drone between two GPS fixes: follows the turn, glides to the next fix
 });
 test('info box: simulator columns hidden, known columns named', () => {
   eq(telName('RQly_%'), 'Control LQ|%'); eq(telName('LQ_sim_Video_5_8'), null); eq(telName('my_col'), 'my col');
+});
+
+test('review list: kinds, readable names, one row for the live and blackbox logs of one flight', () => {
+  const T = (name, source = '', dur = 60) => ({ name, source, file: `tracks/${name}.json`, duration_s: dur, max_dist_m: 100 });
+  eq(flightKind(T('001_amc_live_2026-11-29_1445')), 'live'); eq(flightKind(T('001_amc_bb_2026-11-29_1446')), 'blackbox');
+  eq(flightKind(T('001_amc_sim_2026-10-12_1010')), 'sim'); eq(flightKind(T('east_ridge')), 'log');
+  eq(flightLabel(T('001_amc_live_2026-11-29_1445'), '001_amc'), '', 'an automatic name says nothing');
+  eq(flightLabel(T('001_amc_live_2026-11-29_1517_rescue'), '001_amc'), 'rescue', "the owner's word stays");
+  const days = groupFlights([T('001_amc_live_2026-11-29_1445'), T('001_amc_bb_2026-11-29_1446'), T('001_amc_live_2026-11-29_1546'),
+    T('001_amc_sim_2026-10-12_1010')], '001_amc');
+  eq(days.length, 2, 'two days'); eq(days[0].rows.length, 2, 'the live and blackbox logs of 14:45 share a row');
+  eq(days[0].rows[0].parts.map((p) => p.kind).join(','), 'blackbox,live', 'the blackbox first'); eq(days[0].rows[1].n, 2);
+  ok(days[0].date > days[1].date, 'newest day first');
+});
+test('flat map: contour lines every step, the index lines apart, rings that fit', () => {
+  // a plane rising 1 m per cell to the east, 4 x 3 cells from 0 to 30 m: lines at 10 and 20 m, the 0 and 30 m edges touch
+  const h = new Float32Array([0, 10, 20, 30, 0, 10, 20, 30, 0, 10, 20, 30]);
+  const c = contourSegments(h, 4, 3, 5, 2);
+  ok(c.thin.length > 0 && c.thick.length > 0, `segments ${c.thin.length} ${c.thick.length}`);
+  eq(c.thin.length % 4, 0); ok(c.thick.every((v, i) => i % 2 || Number.isInteger(v)), '10 and 20 m (index) fall on the grid');
+  eq(ringStep(2000), 250); eq(ringStep(300), 50); eq(ringStep(40000), 5000);
+  ok(c.marks.length > 0 && c.marks.length % 4 === 0, 'heights to print on the index lines');
+  eq(c.marks[3] % 10, 0, 'a mark carries its level'); eq(Math.round(Math.abs(c.marks[2]) * 100), 157, 'a north-south line stands upright');
+});
+test('flat map: summits, labels that never cover each other, a view that stays on the map', () => {
+  // two hills on a 30 x 30 grid: 200 m at (8, 8), 150 m at (22, 20); a bump of 5 m is not a summit
+  const n = 30, h = new Float32Array(n * n);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    h[r * n + c] = Math.max(200 - 20 * Math.hypot(c - 8, r - 8), 150 - 20 * Math.hypot(c - 22, r - 20), 0) + (c === 2 && r === 27 ? 5 : 0);
+  }
+  const p = spotHeights(h, n, n, 4, 25, 10);
+  eq(p.length, 2, `two summits ${JSON.stringify(p)}`); eq(p[0].slice(0, 2).join(), '8,8', 'the highest first'); eq(p[1][2], 150);
+  const taken = [];
+  ok(placeLabel(taken, [0, 0, 100, 20]), 'first label placed');
+  ok(!placeLabel(taken, [90, 10, 50, 20]), 'an overlapping one is left out');
+  ok(placeLabel(taken, [100, 0, 40, 20]), 'touching is fine'); eq(taken.length, 2);
+  const ext = { x0: -1000, y0: -1000, x1: 3000, y1: 2000 };
+  const v = clampView({ k: 1, cx: 9000, cy: -5000 }, ext, 800, 600);
+  eq(v.cx, 2664, 'the screen stays on the map, a thin margin past the east edge'); eq(v.cy, -748, '(south)');
+  eq(clampView({ k: 0.16, cx: 9000, cy: 0 }, ext, 800, 600).cx, 1000, 'zoomed out: the map in the middle');
+  eq(+clampView({ k: 0.001, cx: 0, cy: 0 }, ext, 800, 600).k.toFixed(3), 0.16, 'no wider than the whole map');
+  eq(fmtCoord(2567123.4), '2 567 123');
+});
+test('flat map: smoothed heights, an interval that follows zoom and slope, light from the north-west', () => {
+  // a slope rising 1 m per metre to the east on 10 m cells, with a 6 m tree on one cell
+  const n = 20, h = new Float32Array(n * n);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) h[r * n + c] = c * 10 + (r === 10 && c === 10 ? 6 : 0);
+  const sm = smoothGrid(h, n, n, 1, 2);
+  ok(Math.abs(sm[10 * n + 10] - 100) < 2, `the tree mostly gone ${sm[10 * n + 10]}`);
+  ok(Math.abs(sm[5 * n + 5] - 50) < 1e-3, 'an even slope stays as it was');
+  ok(Math.abs(steepness(sm, n, n, 10) - 1) < 0.05, 'one metre up per metre across');
+  eq(contourInterval(1, 1), 10, 'close in: every 10 m'); eq(contourInterval(1, 0.5), 20); eq(contourInterval(1, 0.1), 100);
+  eq(contourInterval(0.05, 0.1), 10, 'gentle ground keeps 10 m further out');
+  const flat = hillshade(new Float32Array(9), 3, 3, 10);
+  ok(Math.abs(flat[4] - Math.SQRT1_2) < 1e-6, 'flat ground: 0.71');
+  const west = new Float32Array(9).map((_, i) => (i % 3) * 10), east = new Float32Array(9).map((_, i) => -(i % 3) * 10);   // rising east: faces west
+  ok(hillshade(west, 3, 3, 10)[4] > hillshade(east, 3, 3, 10)[4], 'a slope facing west is lit more than one facing east');
+});
+test('places page: names, days, zones and the state of each place', () => {
+  eq(splitName('007_moleson').join('|'), '007|moleson'); eq(splitName('test').join('|'), '|test');
+  eq(placeTitle({ name: '001_amc', title: '001_AMC' }), 'AMC', 'a title that repeats the number reads without it');
+  eq(placeTitle({ name: '002_naye', title: 'Rochers de Naye' }), 'Rochers de Naye');
+  eq(shortDay('2026-11-29', 2026), '29 Nov'); eq(shortDay('2025-03-02', 2026), 'Mar 2025'); eq(shortDay(null), '');
+  const now = Date.parse('2026-11-30T12:00');
+  eq(zoneDays('2026-11-25 10:23', now), 5); eq(zoneDays(null, now), null);
+  eq(zoneWord({ REQ_AUTHORISATION: 1, CONDITIONAL: 2 }, 3).join('|'), '1 to ask|warn', 'the worst kind first');
+  eq(zoneWord({ PROHIBITED: 2 }, 2)[1], 'bad'); eq(zoneWord({}, 0).join('|'), 'none|ok'); eq(zoneWord({}, undefined)[0], 'unknown');
+  eq(placeState({ built: true, brief: { zones_fetched: '2026-11-25 10:23' } }, now)[0], 'BUILT');
+  eq(placeState({ built: true, brief: { zones_fetched: '2026-11-10 10:23' } }, now)[0], 'ZONES OLD', 'over a week: refresh before flying');
+  eq(placeState({ built: false }, now)[0], 'NOT BUILT'); eq(placeState({ error: 'bad yaml' }, now)[1], 'bad');
 });
 
 // ------------------------------------------------------------ runner

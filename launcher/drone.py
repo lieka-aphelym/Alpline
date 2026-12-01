@@ -13,7 +13,7 @@ from fpv3d import paths
 from fpv3d.brand import APP_NAME
 
 from .common import APP, ROOT, unexpected
-from .style import ACC, BAD, BG, BG2, FG, FG2, MONO, MONO_B, MONO_S, OK, RULE, S, SANS, TERMINAL
+from .style import ACC, BAD, BG, BG2, FG, FG2, MONO, MONO_B, MONO_F, MONO_S, OK, RULE, S, SANS, SANS_F, TERMINAL, WARN
 from .widgets import FitLabel, Tip
 
 
@@ -22,7 +22,7 @@ class DronePage:
 
     # ------------------------------------------------------------ drone page (USB)
     BB_INTRO = (f"Plug the drone in with its USB cable (no battery needed). {APP_NAME} finds a Betaflight flight controller "
-                "by itself and can copy its blackbox: every flight with GPS is added to the location where it took off. "
+                "by itself and can copy its blackbox: every flight with GPS is added to the place where it took off. "
                 "Close Betaflight Configurator first (it holds the port).")
 
     def build_drone_page(self, parent):
@@ -43,7 +43,7 @@ class DronePage:
         bg = parent.cget("bg")
         self.bb_here_cb = tk.Checkbutton(parent, variable=self.bb_here, font=SANS, fg=FG, bg=bg, selectcolor=BG2,
                                          activebackground=bg, activeforeground=FG, bd=0, highlightthickness=0, anchor="w")
-        Tip(self.bb_here_cb, "Off: each flight goes to the location whose map contains its take-off point.")
+        Tip(self.bb_here_cb, "Off: each flight goes to the place whose map contains its take-off point.")
         return self.bb_here_cb
 
     def _bb_logbox(self, parent, height):
@@ -56,7 +56,7 @@ class DronePage:
     def _drone_game(self, parent):
         outer = tk.Frame(parent, bg=BG)
         outer.pack(fill="both", expand=True, padx=S(28), pady=S(20))
-        tk.Label(outer, text="Drone", font=("Segoe UI", 26, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
+        tk.Label(outer, text="Drone", font=(SANS_F, 26, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
         tk.Label(outer, text=self.BB_INTRO, font=SANS, fg=FG2, bg=BG, anchor="w", justify="left",
                  wraplength=S(900)).pack(fill="x", pady=(S(2), S(16)))
         grid = tk.Frame(outer, bg=BG)
@@ -69,31 +69,31 @@ class DronePage:
             f = tk.Frame(grid, bg=BG2, highlightthickness=1, highlightbackground=RULE, padx=S(20), pady=S(16))
             f.grid(row=r, column=c, sticky="nsew", padx=(0, S(16)) if c == 0 else 0, pady=(0, S(16)))
             if title:
-                tk.Label(f, text=title, font=("Consolas", 9, "bold"), fg=FG2, bg=BG2, anchor="w").pack(fill="x", pady=(0, S(6)))
+                tk.Label(f, text=title, font=(MONO_F, 9, "bold"), fg=FG2, bg=BG2, anchor="w").pack(fill="x", pady=(0, S(6)))
             return f
         d = card(0, 0)
-        self.drone_lab = FitLabel(d, font=("Consolas", 11, "bold"), fg=FG2, bg=BG2)
+        self.drone_lab = FitLabel(d, font=(MONO_F, 11, "bold"), fg=FG2, bg=BG2)
         self.drone_lab.pack(fill="x")
-        self.drone_info = FitLabel(d, font=("Segoe UI", 15, "bold"), fg=FG, bg=BG2)
+        self.drone_info = FitLabel(d, font=(SANS_F, 15, "bold"), fg=FG, bg=BG2)
         self.drone_info.pack(fill="x", pady=(S(6), S(10)))
         self._bb_checkbox(d).pack(fill="x", pady=(0, S(14)))
         row = tk.Frame(d, bg=BG2)
         row.pack(fill="x")
         self.bb_btn = self.button(row, self.bb_labels[1], self.download_blackbox, primary=True)
-        self.bb_btn.configure(font=("Consolas", 12, "bold"), padx=S(18), pady=S(8))
+        self.bb_btn.configure(font=(MONO_F, 12, "bold"), padx=S(18), pady=S(8))
         self.bb_btn.pack(side="left")
         self.live_btn = self.button(row, "●  FLY LIVE IN 3D", self.open_live)
-        self.live_btn.configure(font=("Consolas", 12, "bold"), padx=S(18), pady=S(8))
+        self.live_btn.configure(font=(MONO_F, 12, "bold"), padx=S(18), pady=S(8))
         self.live_btn.pack(side="left", padx=(S(10), 0))
-        Tip(self.live_btn, "Opens the selected location on the fly tab: pick the radio's port there and connect.")
+        Tip(self.live_btn, "Opens the selected place in 2 Fly: pick the radio's port there and connect.")
         r = card(0, 1, "RADIO ON USB")
-        self.radio_lab = FitLabel(r, font=("Consolas", 11, "bold"), fg=FG2, bg=BG2)
+        self.radio_lab = FitLabel(r, font=(MONO_F, 11, "bold"), fg=FG2, bg=BG2)
         self.radio_lab.pack(fill="x")
         self.radio_info = FitLabel(r, font=SANS, fg=FG2, bg=BG2)
         self.radio_info.pack(fill="x", pady=(S(4), 0))
         lg = tk.Frame(grid, bg=BG)
         lg.grid(row=1, column=0, sticky="nsew", padx=(0, S(16)))
-        tk.Label(lg, text="LAST DOWNLOAD", font=("Consolas", 9, "bold"), fg=FG2, bg=BG, anchor="w").pack(fill="x", pady=(0, S(6)))
+        tk.Label(lg, text="LAST DOWNLOAD", font=(MONO_F, 9, "bold"), fg=FG2, bg=BG, anchor="w").pack(fill="x", pady=(0, S(6)))
         self._bb_logbox(lg, 8).pack(fill="both", expand=True)
         b = card(1, 1, "BATTERY PACKS")
         self.packs_lab = FitLabel(b, font=SANS, fg=FG, bg=BG2)
@@ -136,19 +136,25 @@ class DronePage:
     def show_packs(self):
         """The line under BATTERY PACKS; read in the background (it grows with every flight)."""
         def work():
+            none = 0
             try:
                 from fpv3d import battery
                 o = battery.overview(ROOT)
                 none = sum(1 for f in o["flights"] if not f.get("pack"))
                 flagged = [p["name"] for p in o["packs"] if p["flags"] and not p.get("retired")]
-                text = (f"{len(o['packs'])} pack(s) · {len(o['flights'])} flight(s) with battery data"
-                        + (f" · {none} without a pack" if none else "")
-                        + (f" · check: {', '.join(flagged)}" if flagged else ""))
+                text = (f"{len(o['packs'])} pack(s), {len(o['flights'])} flight(s) with battery data"
+                        + (f", {none} without a pack" if none else "")
+                        + (f". Check: {', '.join(flagged)}" if flagged else ""))
             except Exception as ex:                      # noqa: BLE001 - the page works without it
                 unexpected(ex)
                 text = f"battery data not readable ({ex.__class__.__name__})"
+
+            def show():
+                self.packs_lab.set(text)
+                self.packless = none                     # the home page's "to do": flights without a pack
+                self.home.refresh()
             try:
-                self.root.after(0, lambda: self.packs_lab.set(text))
+                self.root.after(0, show)
             except Exception:                            # noqa: BLE001 - the window is closing
                 pass
         threading.Thread(target=work, daemon=True).start()
@@ -186,7 +192,7 @@ class DronePage:
                 ports = []
             changed, drones = w.update(ports, paused=self.bb_proc is not None)
             for d in drones:
-                self.root.after(0, lambda d=d: self.say(f"drone plugged in: {d['board']} · {d['firmware']} · "
+                self.root.after(0, lambda d=d: self.say(f"drone plugged in: {d['board']}, {d['firmware']}; "
                                                         "see the drone page to download its blackbox", "ok"))
             if changed:
                 snap = {k: dict(v) for k, v in w.known.items()}
@@ -216,16 +222,21 @@ class DronePage:
                               text=self.bb_labels[0] if running else self.bb_labels[1])
         cur = self.map.current() if hasattr(self, "map") else None
         self.bb_here_cb.configure(text=f"add every flight to {cur.get('title') or cur['name']}" if cur
-                                  else "add every flight to the selected location",
+                                  else "add every flight to the selected place",
                                   state="normal" if cur else "disabled")
         if radios:
             r = radios[0]
-            self.radio_lab.set(f"● radio · {r['port']}", fg=ACC)
+            self.radio_lab.set(f"● radio on {r['port']}", fg=ACC)
             self.radio_info.set(f"{r['name']}" + (f" (+{len(radios) - 1} more USB serial)" if len(radios) > 1 else ""))
         else:
             self.radio_lab.set("○ no radio on USB", fg=FG2)
             self.radio_info.set("connect the radio by USB and choose USB Serial (VCP) on it, for live flight")
         self.live_btn.configure(state="normal" if cur and cur.get("built") else "disabled")
+        # the states strip at the top of the window
+        if hasattr(self, "drone_cell"):
+            self.drone_cell.set(drones[0].get("board") or "plugged in" if drones else "port in use" if busy else "none",
+                                OK if drones else WARN if busy else None)
+            self.radio_cell.set(f"on {radios[0]['port']}" if radios else "none", OK if radios else None)
 
     def bb_write(self, line, tag=None):
         self.bb_log.configure(state="normal")
@@ -282,7 +293,7 @@ class DronePage:
         self.show_devices()
         self.check_offline(quiet=True)
         if code == 0:
-            self.say(f"{added} flight(s) added · unplug the drone" if added else "no new flights · unplug the drone",
+            self.say(f"{added} flight(s) added: unplug the drone" if added else "no new flights: unplug the drone",
                      "ok" if added else "info")
             if self.bb_bats:
                 self.ask_pack(self.bb_bats)
@@ -304,7 +315,7 @@ class DronePage:
                  fg=FG, bg=BG, anchor="w").pack(fill="x")
         tk.Label(f, text=f"{APP_NAME} then follows each pack's health and how long it lasts. You can change it per flight on the packs page.",
                  font=SANS, fg=FG2, bg=BG, anchor="w", justify="left", wraplength=S(420)).pack(fill="x", pady=(S(2), S(8)))
-        names = [f"{p['name']} · {p['cells']}S {p['capacity']} {p['chem_label']}" for p in packs] + ["+ new pack…"]
+        names = [f"{p['name']}, {p['cells']}S {p['capacity']} {p['chem_label']}" for p in packs] + ["+ new pack…"]
         choice = tk.StringVar(value=next((n for p, n in zip(packs, names) if p["id"] == o.get("last_pack")), names[0]))
         cb = ttk.Combobox(f, textvariable=choice, values=names, state="readonly", width=34); cb.pack(anchor="w")
         newf = tk.Frame(f, bg=BG)

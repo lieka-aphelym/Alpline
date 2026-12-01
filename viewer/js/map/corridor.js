@@ -2,16 +2,6 @@
 // polyline. Coordinates are LV95 [e, n] metres.
 export const TILE = 1000;
 
-export function segDist(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-}
-export function routeDist(pts, x, y) {
-  let d = Infinity;
-  for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, segDist(x, y, ...pts[i], ...pts[i + 1]));
-  return d;
-}
 export const routeLength = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
 export const stripArea = (pts, w) => (routeLength(pts) * 2 * w + Math.PI * w * w) / 1e6;   // km², bends ignored
 

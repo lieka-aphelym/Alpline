@@ -14,7 +14,7 @@ from fpv3d.brand import BY
 from fpv3d.safefile import write_atomic
 
 from .common import APP, ROOT, SETTINGS, venv_exe
-from .style import ACC, BG, BG2, BG3, FG, FG2, LOOK, MONO, RULE, RULE2, S, SANS, TERMINAL
+from .style import ACC, BG, BG2, BG3, FG, FG2, LOOK, MONO, MONO_F, RULE, RULE2, S, SANS, SANS_F, TERMINAL
 from .widgets import FitLabel, Tip
 
 
@@ -64,7 +64,7 @@ class SettingsPage:
             from fpv3d import __version__ as ver
         except Exception:                                   # noqa: BLE001
             ver = "?"
-        return f"{APP_NAME} {ver} · {'installed app' if paths.FROZEN else 'from the source folder'}"
+        return f"{APP_NAME} {ver}, {'installed app' if paths.FROZEN else 'from the source folder'}"
 
     # ---- game look
     def _settings_game(self, parent):
@@ -77,7 +77,7 @@ class SettingsPage:
             tk.Frame(col, bg=RULE, height=1).pack(fill="x", pady=(S(10), 0))
             left = tk.Frame(r, bg=BG)
             left.grid(row=0, column=0, sticky="nw")
-            tk.Label(left, text=label, font=("Segoe UI", 12, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
+            tk.Label(left, text=label, font=(SANS_F, 12, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
             h = tk.Label(left, text=help_, font=SANS, fg=FG2, bg=BG, anchor="nw", justify="left", wraplength=S(280))
             h.pack(fill="x")
             right = tk.Frame(r, bg=BG)
@@ -88,7 +88,7 @@ class SettingsPage:
             f = tk.Frame(parent, bg=RULE, padx=1, pady=1)
             f.pack(anchor="w")
             for k, label in items:
-                b = tk.Button(f, text=label, font=("Consolas", 11, "bold"), relief="flat", bd=0, cursor="hand2",
+                b = tk.Button(f, text=label, font=(MONO_F, 11, "bold"), relief="flat", bd=0, cursor="hand2",
                               padx=S(16), pady=S(6), command=lambda k=k: cmd(k))
                 b.pack(side="left")
                 store[k] = b
@@ -130,14 +130,14 @@ class SettingsPage:
         cv.pack()
         if k == "game":
             self._game_tile = cv                     # its photo comes once the places are known (paint_look_tile)
-            cv.create_text(w // 2, h // 2, text="▶", fill=FG2, font=("Segoe UI", 20))
+            cv.create_text(w // 2, h // 2, text="▶", fill=FG2, font=(SANS_F, 20))
         else:
             try:
                 flower = (APP / "viewer" / "brand" / "flower.txt").read_text(encoding="utf-8")
             except OSError:
                 flower = ""
-            cv.create_text(w // 2, h // 2, text=flower, fill="#ffb000", font=("Consolas", 4), justify="left")
-        lab = tk.Label(f, text=k.upper(), font=("Consolas", 10, "bold"), fg=FG if on else FG2, bg=BG2, anchor="w",
+            cv.create_text(w // 2, h // 2, text=flower, fill="#ffb000", font=(MONO_F, 4), justify="left")
+        lab = tk.Label(f, text=k.upper(), font=(MONO_F, 10, "bold"), fg=FG if on else FG2, bg=BG2, anchor="w",
                        padx=S(8), pady=S(4))
         lab.pack(fill="x")
         for x in (f, cv, lab):

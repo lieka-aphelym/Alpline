@@ -50,7 +50,7 @@ function renderDetail() {
   const p = st.o.packs.find((x) => x.id === st.pack);
   $('detail').classList.toggle('hidden', !p);
   if (!p) return;
-  $('dTitle').textContent = `${p.name} · ${p.cells}S ${p.capacity} mAh ${p.chem_label} · since ${p.since}`;
+  $('dTitle').textContent = `${p.name}, ${p.cells}S ${p.capacity} mAh ${p.chem_label}, since ${p.since}`;
   drawTrend($('dTrend'), p.trend, { height: 140, notes: p.notes });
   renderNotes(p);
   const mine = st.o.flights.filter((f) => f.pack === p.id);
@@ -146,8 +146,8 @@ async function showFlight(fid) {
   const r = await fetch(`/api/battery/flight?id=${encodeURIComponent(fid)}`);
   st.fdata = await r.json();
   const f = st.o.flights.find((x) => x.id === fid), s = st.fdata.summary;
-  $('fTitle').textContent = `${f.when} · ${s.cells}S · ${s.mah != null ? `${s.mah} mAh · ` : ''}peak ${s.peak_a ?? '–'} A · lowest ${s.min_cell.toFixed(2)} V/cell`
-    + (s.ir_cell_mohm ? ` · ${s.ir_cell_mohm} mΩ/cell` : '');
+  $('fTitle').textContent = `${f.when}, ${s.cells}S, ${s.mah != null ? `${s.mah} mAh, ` : ''}peak ${s.peak_a ?? '–'} A, lowest ${s.min_cell.toFixed(2)} V/cell`
+    + (s.ir_cell_mohm ? `, ${s.ir_cell_mohm} mΩ/cell` : '');
   drawFlight();
   $('flight').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }

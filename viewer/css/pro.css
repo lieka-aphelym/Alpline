@@ -40,13 +40,7 @@ body, #panel, #topbar, #instr, #timeline, #hud, #simLive, #warnBox, #profile, .m
 /* figures stay in the mono font */
 #instr b, #instr .stack, #instr .note.mono, #topbar .coords, #clock, output, .r, #hud .tile b, #instr .ihead .mini { font-family: var(--mono) !important; }
 
-/* ---------- the top bar: the place, where it is, the pages ---------- */
-#topbar .pages { display: flex; align-items: stretch; height: 100%; }
-#topbar .pages > * { display: flex; align-items: center; padding: 0 12px; font: 500 13px var(--sans) !important;
-  text-decoration: none; border-bottom: 2px solid transparent; }
-#topbar .pages .here { color: var(--t-fg); font-weight: 600 !important; border-bottom-color: var(--t-fg); }
-#topbar .pages a { color: var(--t-fg2) !important; }
-#topbar .pages a:hover { color: var(--t-fg) !important; }
+/* ---------- the top bar ---------- */
 .seg button { font: 600 12px var(--sans) !important; letter-spacing: .02em !important; text-transform: none !important; }
 
 /* ---------- yellow kept for values, selection and the one main action ---------- */
@@ -103,7 +97,6 @@ details.adv[open], details.help[open] { padding-bottom: 12px; }
 /* ---------- the Signal tab (design C): your setup first, then what the map shows ---------- */
 /* the legend only while the colours are on the ground */
 #pbody section:has(#losOn:not(:checked)) .chips { display: none !important; }
-#pbody .losHeight { margin: 6px 0 0; color: var(--t-fg2); font-size: 12.5px; }
 #pbody #linkList .link { display: flex; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--t-rule); }
 #pbody #linkList .link .r { margin-left: auto; font-family: var(--mono); color: var(--t-fg); }
 /* "save" only once something changed: a bar that stays at the bottom of the panel */
