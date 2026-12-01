@@ -11,7 +11,7 @@ const KEY = 'fpv3d:fieldPage';                 // "off" = don't open by itself o
 const GREEN = 'ok', RED = 'rec', AMBER = 'warn', OFF = 'off';
 const RANKED = { ok: 'No warning', outside: 'Outside the map', blind: 'No line of sight', caution: 'Shadow ahead', urgent: 'Turn back', link: 'Signal weak' };
 
-export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
+export function createFieldPage({ $, S, onEnd, onConnect, onFollow, onBlackbox }) {
   const root = document.createElement('div');
   root.id = 'field';
   root.innerHTML = `
@@ -20,9 +20,7 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
       const [k, l] = p.split(':');
       return `<div class="fdBlk" id="fd_${k}" data-s="off"><span class="fdLb">${l}</span><b class="fdSt">–</b><span class="fdDt">–</span></div>`;
     }).join('')}
-    <div class="fdBrand"><span class="fdSt fdStencil">ALPLINE</span><span class="fdDt" id="fdWhere"></span>
-      <span class="fdLinks"><button id="fdPanel" title="Warnings, pilot point, radio port, all settings">[settings]</button>
-      <button id="fdLeave" title="Leave the field page: back to the usual view; the flight goes on">[leave]</button></span></div>
+    <div class="fdBrand"><span class="fdSt fdStencil">ALPLINE</span><span class="fdDt" id="fdWhere"></span></div>
   </div>
   <aside id="fdSide" aria-label="Flight readouts">
     <div class="fdCell"><span class="fdLb">Distance</span><span><b class="fdBig" id="fdDist">–</b><i id="fdDistU">m</i></span><div class="fdTick"><div id="fdDistBar"></div></div></div>
@@ -41,10 +39,15 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
     </div>
     <div class="fdRight">
       <div class="fdPackRow"><label class="fdLb" for="fdPack">Pack</label><select id="fdPack" title="The pack in the drone: the flight is saved with it, and its battery warnings use it"></select>
-        <a href="packs.html" target="_blank" rel="noopener" title="Register your packs (capacity, cells, chemistry) and see their health">[packs]</a></div>
+        <a href="packs.html" target="_blank" rel="noopener" title="Register your packs (capacity, cells, chemistry) and see their health">Packs</a></div>
       <button id="fdMain" class="fdBtn"><span id="fdMainTxt">Connect radio</span><span class="fdKey">F10</span></button>
       <button id="fdBB" class="fdBtn" disabled><span>Download blackbox</span><span class="fdKey">B</span></button>
       <span class="fdDt" id="fdBBHint">Plug the drone in with USB once landed: this button lights up.</span>
+      <div class="fdLinks">
+        <button id="fdPanel" title="The radio's port, the source and the pilot point">Connection</button>
+        <button id="fdSim" title="A training flight over this terrain, with the radio or the keyboard">Training</button>
+        <button id="fdLeave" title="Leave the field page: back to the usual view; the flight goes on">Leave</button>
+      </div>
     </div>
   </div>
   <div id="fdBBBox" class="hidden" role="dialog" aria-label="Blackbox download">
@@ -53,7 +56,7 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
   </div>`;
   document.body.append(root);
 
-  const st = { on: false, live: false, drone: null, devTimer: null, start: null };
+  const st = { on: false, live: false, drone: null, devTimer: null, start: null, elsewhere: null };
   const set = (k, s, word, detail) => {
     const el = $(`fd_${k}`); el.dataset.s = s;
     el.querySelector('.fdSt').textContent = word; el.querySelector('.fdDt').textContent = detail;
@@ -64,6 +67,7 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
     st.on = on;
     document.body.classList.toggle('field-on', on);
     document.body.classList.remove('field-panel');
+    dispatchEvent(new CustomEvent('fieldpage', { detail: on }));   // the modes follow: the field page is FLY
     clearInterval(st.devTimer);
     if (on) { devices(); st.devTimer = setInterval(devices, 4000); today(); idle(); packs(); }
     S.requestRender?.(400);
@@ -71,7 +75,17 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
   }
   function idle() {                                       // nothing from the radio (yet)
     if (st.live) return;
-    set('radio', OFF, '□ Not linked', `${$('livePort')?.value || 'no port picked'} · press Connect`);
+    const e = st.elsewhere;
+    if (e) {                                              // the radio is already flying on another screen
+      set('radio', AMBER, e.here ? '▲ Live elsewhere' : `▲ Live in ${e.scene || 'another place'}`,
+        e.here ? `${e.label}, started on another screen` : 'open that place to follow it');
+      set('rec', OFF, '□ Elsewhere', 'saved by the other screen');
+      set('gps', OFF, '–', 'no data'); set('bat', OFF, '–', 'no data');
+      $('fdMainTxt').textContent = e.here ? 'Follow this flight' : `Open ${e.scene || 'that place'}`;
+      $('fdMain').dataset.s = 'go';
+      return;
+    }
+    set('radio', OFF, '□ Not linked', `${$('livePort')?.value || 'no port picked'}, press Connect`);
     set('rec', OFF, '□ Not recording', $('liveSave')?.checked ? 'starts with the flight' : 'saving is off');
     set('gps', OFF, '–', 'no data'); set('bat', OFF, '–', 'no data');
     $('fdMainTxt').textContent = 'Connect radio';
@@ -81,30 +95,43 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
   // ---------------------------------------------------------------- from the live flight
   function linked({ follow, label }) {
     st.live = true; st.follow = follow; st.start = null;
-    $('fdMainTxt').textContent = follow ? 'Stop following' : 'End flight · save';
+    $('fdMainTxt').textContent = follow ? 'Stop following' : 'End flight and save';
     $('fdMain').dataset.s = 'end';
     if (!st.on && !off()) show(true);
-    $('fdWhere').textContent = `${S.meta?.name || ''} · ${label || ''}`;
+    $('fdWhere').textContent = [S.meta?.name, label].filter(Boolean).join(', ');
   }
   function unlinked() { st.live = false; idle(); today(); }
+  // a flight another screen started (live.js asks the server every few seconds): {here, scene, label} or null
+  function elsewhere(e) {
+    const was = JSON.stringify(st.elsewhere);
+    st.elsewhere = e || null;
+    if (st.on && !st.live && JSON.stringify(st.elsewhere) !== was) idle();
+  }
+  function main() {
+    const e = st.elsewhere;
+    if (st.live) onEnd();
+    else if (e?.here) onFollow();
+    else if (e) location.href = `?scene=${encodeURIComponent(e.scene || '')}&mode=fly`;
+    else onConnect();
+  }
   function status({ frameAge, lost, sats, gpsAge, gpsEvery, points, csv, recording, follow, screens }) {
     if (!st.on) return;
     if (lost) set('radio', RED, '■ Signal lost', frameAge != null ? `nothing for ${Math.round(frameAge)} s` : 'no data');
     else if (frameAge == null) set('radio', AMBER, '▲ Waiting', 'radio open, no data yet');
-    else set('radio', GREEN, '■ Linked', `last data ${frameAge.toFixed(1)} s ago${screens > 1 ? ` · ${screens} screens` : ''}`);
+    else set('radio', GREEN, '■ Linked', `last data ${frameAge.toFixed(1)} s ago${screens > 1 ? `, ${screens} screens` : ''}`);
     const file = csv ? csv.split(/[\\/]/).pop() : '';
     if (follow) set('rec', OFF, '□ Elsewhere', 'saved by the other screen');
-    else if (recording) set('rec', RED, `● Rec ${points || 0} pts`, file ? `${file}${gpsAge != null ? ` · ${gpsAge.toFixed(0)} s ago` : ''}` : 'no position yet');
+    else if (recording) set('rec', RED, `● Rec ${points || 0} pts`, file ? `${file}${gpsAge != null ? `, ${gpsAge.toFixed(0)} s ago` : ''}` : 'no position yet');
     else set('rec', AMBER, '▲ Not saving', 'tick "save the flight" in settings');
     if (sats == null) set('gps', AMBER, '▲ No fix yet', gpsEvery ? `one position every ${gpsEvery.toFixed(1)} s` : 'waiting');
     else set('gps', sats >= 8 ? GREEN : sats > 0 ? AMBER : RED, `${sats >= 8 ? '■' : '▲'} ${sats} sats`,
-      `${sats >= 8 ? 'rescue ok' : 'rescue needs 8'}${gpsEvery ? ` · every ${gpsEvery.toFixed(1)} s` : ''}`);
+      `${sats >= 8 ? 'rescue ok' : 'rescue needs 8'}${gpsEvery ? `, every ${gpsEvery.toFixed(1)} s` : ''}`);
   }
   function battery(b, mah, pack) {
     if (!st.on || !b) return;
     const low = b.cell < (b.low ?? 3.4) || (b.used ?? 0) >= 0.8;
     set('bat', low ? AMBER : GREEN, `${low ? '▲' : '■'} ${b.cell.toFixed(2)} V`,
-      ['per cell', mah != null ? `${Math.round(mah)} mAh` : null, b.used != null ? `${Math.round(b.used * 100)} % used` : null, pack].filter(Boolean).join(' · ') || `${b.cells}S`);
+      ['per cell', mah != null ? `${Math.round(mah)} mAh` : null, b.used != null ? `${Math.round(b.used * 100)} % used` : null, pack].filter(Boolean).join(', ') || `${b.cells}S`);
   }
   function values({ dist, agl, speed, climb, time, lq, rssi, power }) {
     if (!st.on) return;
@@ -116,7 +143,7 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
     $('fdClimb').textContent = climb != null ? `climb ${climb >= 0 ? '+' : ''}${climb.toFixed(1)} m/s` : '';
     $('fdLq').textContent = lq ?? '–';
     $('fdLq').dataset.s = lq == null ? '' : lq >= 80 ? 'ok' : lq >= 50 ? 'warn' : 'bad';
-    $('fdLink').textContent = [rssi != null ? `${rssi} dBm` : null, power != null ? `${power} mW` : null].filter(Boolean).join(' · ');
+    $('fdLink').textContent = [rssi != null ? `${rssi} dBm` : null, power != null ? `${power} mW` : null].filter(Boolean).join(', ');
   }
   function measured(m) {                                  // the radio's own link statistics (linkwatch.js)
     if (!st.on || !m) return;
@@ -131,7 +158,7 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
     // a predicted shadow while the real link is good (calm warnings): said plainly, without alarm colours
     const s = r.level === 'ok' ? 'ok' : r.quiet ? 'quiet' : r.level === 'urgent' || r.level === 'blind' ? 'bad' : 'warn';
     $('fdWarn').dataset.s = s;
-    $('fdWarnTxt').textContent = r.quiet ? `□ Predicted shadow · link good` : `${s === 'ok' ? '■' : '▲'} ${r.text || RANKED[r.level] || r.level}`;
+    $('fdWarnTxt').textContent = r.quiet ? '□ Predicted shadow, link good' : `${s === 'ok' ? '■' : '▲'} ${r.text || RANKED[r.level] || r.level}`;
     $('fdWarnDt').textContent = r.action || r.detail || '';
     const sight = r.quiet ? ['SHADOW', 'warn'] : r.level === 'blind' ? ['HIDDEN', 'bad'] : r.level === 'caution' || r.level === 'urgent' ? ['SHADOW', 'warn']
       : r.level === 'outside' ? ['OFF MAP', 'warn'] : r.detail === 'on the ground' ? ['ON GROUND', ''] : ['IN SIGHT', 'ok'];
@@ -147,7 +174,7 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
     st.drone = drone || null;
     if (drone) {
       const used = drone.flash_used, tot = drone.flash_total;
-      set('usb', 'usb', `■ ${drone.board || 'Drone'} · ${drone.port}`,
+      set('usb', 'usb', `■ ${drone.board || 'Drone'} on ${drone.port}`,
         used != null && tot ? `blackbox ${(used / 2 ** 20).toFixed(1)} of ${(tot / 2 ** 20).toFixed(0)} MB${used ? '' : ' (empty)'}` : drone.firmware || '');
     } else set('usb', OFF, '□ Unplugged', st.live ? 'blackbox: after landing' : 'plug the drone in for its blackbox');
     $('fdBB').disabled = !drone;
@@ -174,10 +201,11 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
   const off = () => { try { return localStorage.getItem(KEY) === 'off'; } catch { return false; } };
   $('fdLeave').onclick = () => { show(false); try { localStorage.setItem(KEY, 'off'); } catch { /* private window */ } };
   $('fdPanel').onclick = () => document.body.classList.toggle('field-panel');
-  $('fdMain').onclick = () => (st.live ? onEnd() : onConnect());
+  $('fdSim').onclick = () => { show(false); $('simStart')?.click(); };
+  $('fdMain').onclick = main;
   $('fdBB').onclick = () => { $('fdBBBox').classList.remove('hidden'); onBlackbox(); };
   $('fdBBClose').onclick = () => $('fdBBBox').classList.add('hidden');
-  // the pack: the same choice as Warnings › Battery warnings › Pack (that select stays the one the flight uses)
+  // the pack: the same choice as the battery pack in Settings (that select stays the one the flight uses)
   const src = () => $('batWarnPack');
   function packs() {
     const s = src(); if (!s) return;
@@ -193,7 +221,7 @@ export function createFieldPage({ $, S, onEnd, onConnect, onBlackbox }) {
   });
 
   return {
-    show, linked, unlinked, status, battery, values, clock, warning, measured, today, devices,
+    show, linked, unlinked, elsewhere, status, battery, values, clock, warning, measured, today, devices,
     get on() { return st.on; },
     enter() { try { localStorage.removeItem(KEY); } catch { /* private window */ } show(true); },
     bbBox: () => (st.on ? $('fdBBLog') : null),           // the blackbox log goes here, large, while the page is on

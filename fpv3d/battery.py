@@ -177,16 +177,6 @@ class BlackboxCollector:
                       cells_guessed=cellv[-1] <= 430)
 
 
-def from_blackbox(parser, t0_us=None):
-    """Battery series from an orangebox Parser (one log), or None when the log has no voltage."""
-    c = BlackboxCollector(parser.field_names)
-    if not c.ok:
-        return None
-    for fr in parser.frames():
-        c.add(fr.data)
-    return c.result(parser.headers, t0_us)
-
-
 VOLT_KEYS = re.compile(r"^(rxbt|vbat|voltage|bat_?v|batt?_?volt)", re.I)
 CURR_KEYS = re.compile(r"^(curr|current|amperage|amps?)(_|$)", re.I)
 
@@ -658,11 +648,6 @@ def charger_check(flights, root: Path | None = None):
     return out
 
 
-def fmt_mmss(s):
-    s = max(0, int(round(s)))
-    return f"{s // 60}:{s % 60:02d}"
-
-
 def describe(sm: dict) -> str:
     """One sentence for a flight (log lines, launcher)."""
     if not sm:
@@ -671,4 +656,4 @@ def describe(sm: dict) -> str:
              f"lowest {sm['min_cell']:.2f} V/cell"]
     if sm.get("ir_cell_mohm"):
         parts.append(f"{sm['ir_cell_mohm']:.1f} mΩ/cell")
-    return " · ".join(parts)
+    return ", ".join(parts)

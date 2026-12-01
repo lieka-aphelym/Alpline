@@ -12,7 +12,7 @@ from fpv3d import paths
 from fpv3d.brand import APP_NAME
 
 from .common import ROOT, python_exe, unexpected
-from .style import ACC, BAD, BG, BG2, BG3, FG, FG2, MONO, MONO_B, MONO_S, OK, RULE, RULE2, S, SANS, TERMINAL
+from .style import ACC, BAD, BG, BG2, BG3, FG, FG2, MONO, MONO_B, MONO_F, MONO_S, OK, RULE, RULE2, S, SANS, SANS_F, TERMINAL
 from .widgets import FitLabel, Tip
 
 
@@ -137,7 +137,7 @@ $r | ConvertTo-Json -Depth 4 -Compress
         self.phone_checks = (time.strftime("%H:%M"), rows)
         self.show_phone_checks()
         if not problems:
-            self.say("phone access: ok · if it still doesn't load, see logs/phone_check.txt")
+            self.say("phone access: ok. If it still doesn't load, see logs/phone_check.txt")
             return
         if not ask or (managed and len(problems) == 1):
             self.say("phone access: " + "; ".join(problems))
@@ -212,7 +212,7 @@ $r | ConvertTo-Json -Depth 4 -Compress
     def _phone_game(self, parent):
         outer = tk.Frame(parent, bg=BG)
         outer.pack(fill="both", expand=True, padx=S(28), pady=S(20))
-        tk.Label(outer, text="Phone", font=("Segoe UI", 26, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
+        tk.Label(outer, text="Phone", font=(SANS_F, 26, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
         tk.Label(outer, text=self.PHONE_INTRO, font=SANS, fg=FG2, bg=BG, anchor="w", justify="left",
                  wraplength=S(900)).pack(fill="x", pady=(S(2), S(16)))
         grid = tk.Frame(outer, bg=BG)
@@ -230,14 +230,14 @@ $r | ConvertTo-Json -Depth 4 -Compress
         card.pack(fill="x", padx=(S(4), 0))
         words = tk.Frame(card, bg=BG2)
         words.pack(side="left", fill="x", expand=True)
-        tk.Label(words, text="Share on my network", font=("Segoe UI", 15, "bold"), fg=FG, bg=BG2, anchor="w").pack(fill="x")
+        tk.Label(words, text="Share on my network", font=(SANS_F, 15, "bold"), fg=FG, bg=BG2, anchor="w").pack(fill="x")
         self.phone_state = FitLabel(words, font=SANS, fg=FG2, bg=BG2)
         self.phone_state.pack(fill="x")
         seg = tk.Frame(card, bg=RULE2, padx=1, pady=1)
         seg.pack(side="right")
         self.share_seg = {}
         for k, label in ((True, "ON"), (False, "OFF")):
-            b = tk.Button(seg, text=label, font=("Consolas", 11, "bold"), relief="flat", bd=0, cursor="hand2",
+            b = tk.Button(seg, text=label, font=(MONO_F, 11, "bold"), relief="flat", bd=0, cursor="hand2",
                           padx=S(16), pady=S(6), command=lambda k=k: self.toggle_share() if bool(self.cfg.get("share")) != k else None)
             b.pack(side="left")
             self.share_seg[k] = b
@@ -246,11 +246,11 @@ $r | ConvertTo-Json -Depth 4 -Compress
         vals.pack(fill="x", pady=(S(22), 0))
         vals.columnconfigure(0, weight=3, uniform="v"); vals.columnconfigure(1, weight=2, uniform="v")
         self.phone_vals = {}
-        for c, (k, label, font, fg, note) in enumerate((("addr", "ADDRESS", ("Consolas", 17, "bold"), FG, "phone_net"),
-                                                        ("pin", "PIN", ("Consolas", 28, "bold"), ACC, None))):
+        for c, (k, label, font, fg, note) in enumerate((("addr", "ADDRESS", (MONO_F, 17, "bold"), FG, "phone_net"),
+                                                        ("pin", "PIN", (MONO_F, 28, "bold"), ACC, None))):
             box = tk.Frame(vals, bg=BG)
             box.grid(row=0, column=c, sticky="new")        # full column width: the values are never cut
-            tk.Label(box, text=label, font=("Consolas", 9, "bold"), fg=FG2, bg=BG, anchor="w").pack(fill="x")
+            tk.Label(box, text=label, font=(MONO_F, 9, "bold"), fg=FG2, bg=BG, anchor="w").pack(fill="x")
             self.phone_vals[k] = FitLabel(box, font=font, fg=fg, bg=BG)
             self.phone_vals[k].pack(fill="x", pady=(S(4), 0))
             sub = tk.Label(box, text="asked once per phone" if k == "pin" else "", font=MONO_S, fg=FG2, bg=BG, anchor="w")
@@ -263,10 +263,10 @@ $r | ConvertTo-Json -Depth 4 -Compress
             tk.Frame(steps, bg=RULE, height=1).pack(fill="x")
             r = tk.Frame(steps, bg=BG)
             r.pack(fill="x", pady=S(9))
-            tk.Label(r, text=str(i + 1), font=("Consolas", 16, "bold"), fg=ACC, bg=BG, width=2, anchor="nw").pack(side="left", anchor="n")
+            tk.Label(r, text=str(i + 1), font=(MONO_F, 16, "bold"), fg=ACC, bg=BG, width=2, anchor="nw").pack(side="left", anchor="n")
             t = tk.Frame(r, bg=BG)
             t.pack(side="left", fill="x", expand=True, padx=(S(8), 0))
-            tk.Label(t, text=a, font=("Segoe UI", 11, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
+            tk.Label(t, text=a, font=(SANS_F, 11, "bold"), fg=FG, bg=BG, anchor="w").pack(fill="x")
             tk.Label(t, text=b, font=SANS, fg=FG2, bg=BG, anchor="w").pack(fill="x")
 
         self.qr_cv = tk.Canvas(right, width=S(300), height=S(300), bg="#ffffff", highlightthickness=0, bd=0, cursor="hand2")
@@ -276,7 +276,7 @@ $r | ConvertTo-Json -Depth 4 -Compress
         tk.Label(right, text="scan with the phone's camera", font=MONO_S, fg=FG2, bg=BG, anchor="w").pack(fill="x", pady=(S(6), S(16)))
         head = tk.Frame(right, bg=BG)
         head.pack(fill="x")
-        tk.Label(head, text="ACCESS FROM THE PHONE", font=("Consolas", 9, "bold"), fg=FG2, bg=BG).pack(side="left")
+        tk.Label(head, text="ACCESS FROM THE PHONE", font=(MONO_F, 9, "bold"), fg=FG2, bg=BG).pack(side="left")
         self.access_when = tk.Label(head, text="", font=MONO_S, fg=FG2, bg=BG)
         self.access_when.pack(side="right")
         self.access_rows = tk.Frame(right, bg=BG)
@@ -292,7 +292,7 @@ $r | ConvertTo-Json -Depth 4 -Compress
         banner = tk.Frame(outer, bg=BG, highlightthickness=S(2), highlightbackground=FG, padx=S(16), pady=S(10))
         banner.pack(fill="x")
         self.phone_vals = {}
-        for k, label, font in (("addr", "open on the phone", ("Consolas", 18, "bold")), ("pin", "PIN", ("Consolas", 18, "bold"))):
+        for k, label, font in (("addr", "open on the phone", (MONO_F, 18, "bold")), ("pin", "PIN", (MONO_F, 18, "bold"))):
             box = tk.Frame(banner, bg=BG)
             box.pack(side="left", padx=(0, S(40)))
             tk.Label(box, text=label, font=MONO, fg=FG2, bg=BG, anchor="w").pack(fill="x")
@@ -301,7 +301,7 @@ $r | ConvertTo-Json -Depth 4 -Compress
         box = tk.Frame(banner, bg=BG)
         box.pack(side="right")
         tk.Label(box, text="share", font=MONO, fg=FG2, bg=BG, anchor="e").pack(fill="x")
-        self.share_word = tk.Label(box, text="", font=("Consolas", 14, "bold"), fg=BG, bg=FG, padx=S(8))
+        self.share_word = tk.Label(box, text="", font=(MONO_F, 14, "bold"), fg=BG, bg=FG, padx=S(8))
         self.share_word.pack(anchor="e")
         self.phone_state = FitLabel(outer, font=MONO, fg=FG2, bg=BG)
         self.phone_state.pack(fill="x", pady=(S(6), S(10)))
@@ -363,7 +363,7 @@ $r | ConvertTo-Json -Depth 4 -Compress
             w = self.phone_vals[k]
             w.set(text) if isinstance(w, FitLabel) else w.configure(text=text)
         if not TERMINAL:
-            self.phone_net.configure(text=("https · the phone can keep its screen on" if https else "http") if sharing else "")
+            self.phone_net.configure(text=("https: the phone can keep its screen on" if https else "http") if sharing else "")
         self.phone_state.set("shared: the phone can connect" if sharing else
                              "starts sharing when the server starts (open a page)" if on else
                              "off: this computer only")
@@ -416,7 +416,7 @@ $r | ConvertTo-Json -Depth 4 -Compress
                 r = tk.Frame(self.access_rows, bg=BG)
                 r.pack(fill="x")
                 tk.Label(r, text="[ ok ]" if ok else "[ !! ]", font=MONO, fg=ACC if ok else BAD, bg=BG).pack(side="left")
-                tk.Label(r, text=f" {label}" + (f" · {detail}" if detail else ""), font=MONO, fg=FG if ok else BAD,
+                tk.Label(r, text=f" {label}" + (f": {detail}" if detail else ""), font=MONO, fg=FG if ok else BAD,
                          bg=BG, anchor="w").pack(side="left")
             else:
                 tk.Frame(self.access_rows, bg=RULE, height=1).pack(fill="x")

@@ -134,15 +134,15 @@ export function initProfile({ S, scene3, toWorld, demHeight, el }) {
       const i = Math.round((hoverD / total) * (samples.length - 1)), s = samples[Math.max(0, Math.min(samples.length - 1, i))];
       ctx.strokeStyle = light ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.6)'; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(X(s.d), T); ctx.lineTo(X(s.d), H - B); ctx.stroke();
       const fmt = (v) => (v == null ? '–' : v >= 1e4 ? 'at no height' : v < 0.5 ? 'from the ground up' : `from ${Math.round(v)} m above ground`);
-      el.info.innerHTML = `<b>${s.d >= 1000 ? `${(s.d / 1000).toFixed(2)} km` : `${Math.round(s.d)} m`}</b> along the route · ground ${Math.round(s.g)} m`
-        + (s.los != null ? ` · line of sight ${fmt(s.los)} · signal ${fmt(s.loss)}` : '');
+      el.info.innerHTML = `<b>${s.d >= 1000 ? `${(s.d / 1000).toFixed(2)} km` : `${Math.round(s.d)} m`}</b> along the route, ground ${Math.round(s.g)} m`
+        + (s.los != null ? `, line of sight ${fmt(s.los)}, signal ${fmt(s.loss)}` : '');
       toWorld(s.x, s.y, s.g, marker.position);
       const hgt = Math.max(20, Math.min(s.los ?? 0, CAP)) * S.exag;
       pole.scale.y = hgt; pole.position.y = hgt / 2; ball.position.y = hgt;
       marker.visible = true;
     } else {
       marker.visible = false;
-      el.info.innerHTML = `Route ${(total / 1000).toFixed(2)} km · strip ${2 * cor.width_m} m wide · <span style="color:#8f84ff">■</span> no line of sight below · <span style="color:#ff3b30">- -</span> signal loss · <span style="color:#ddd">- -</span> ${agl} m above ground`;
+      el.info.innerHTML = `Route ${(total / 1000).toFixed(2)} km, strip ${2 * cor.width_m} m wide, <span style="color:#8f84ff">■</span> no line of sight below, <span style="color:#ff3b30">- -</span> signal loss, <span style="color:#ddd">- -</span> ${agl} m above ground`;
     }
 
     function line(f, color, dash, w) {

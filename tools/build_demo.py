@@ -28,8 +28,9 @@ window.ALPLINE_DEMO = true;
 """
 
 DEMO_CSS = """/* Online demo: hide what needs the Alpline app and its server on a computer. */
-#liveSection, #bbGet, label:has(#bbHere), #bbLog, button[data-tab="battery"], #batSection,
-#locRenBtn, #trkRenBtn, #zonesRefresh, section:has(#locDelOk) .row:has(#locRenBtn) { display: none !important; }
+#liveSection, #bbGet, label:has(#bbHere), #bbLog, #batSection, .bbBox, #trkDelBtn, #setNav [data-set="phone"],
+#locRenBtn, #locDelBtn, #trkRenBtn, #zonesRefresh, section:has(#locDelOk) .row:has(#locRenBtn) { display: none !important; }
+.rvBtns { grid-template-columns: 1fr !important; }
 .demoBadge { position: fixed; left: 50%; transform: translateX(-50%); bottom: 58px; z-index: 40;
   display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; font: 13px system-ui, sans-serif;
   background: var(--t-bg, #0b0d10); color: var(--t-fg, #e8ecf1); border: 1px solid var(--t-rule2, #4a5462); }
@@ -49,8 +50,9 @@ def patch_viewer(viewer: Path) -> None:
     s = page.read_text(encoding="utf-8")
     swaps = [
         ('<script src="/api/mode.js"></script>', '<script src="demo.js"></script>'),
-        ('<a class="navlink" href="map.html" title="The map: all your locations, create new ones">Locations</a>',
-         f'<a class="navlink" href="{RELEASES}" title="Alpline for Windows: build your own places">Get Alpline</a>'),
+        ('<a class="placesLink" href="map.html" title="Your places: the list, a new place (key 0)"><span class="k">0</span>Places</a>',
+         f'<a class="placesLink" href="{RELEASES}" title="Alpline for Windows: build your own places">Get Alpline</a>'),
+        ('<a class="btn" href="map.html">Places</a>', f'<a class="btn" href="{RELEASES}">Get Alpline</a>'),
         ("</head>", '<link rel="stylesheet" href="demo.css">\n</head>'),
         ("</body>", BADGE + "\n</body>"),
     ]

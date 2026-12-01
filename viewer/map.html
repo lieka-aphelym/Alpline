@@ -3,22 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#07090c">
+<meta name="theme-color" content="#070907">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="brand/icon-192.png">
-<title>Alpline · locations</title>
+<title>Alpline places</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/mobile.css">
 <link rel="stylesheet" href="css/map.css">
 <link rel="stylesheet" href="css/pro.css">
+<link rel="stylesheet" href="css/places.css">
 <script src="/api/mode.js"></script>
 <script src="js/core/theme.js"></script>
 </head>
-<body class="mappage">
+<!-- The places page (design "Places and launcher", P1 and P2, chosen 30 Nov 2026): the list of your places with a
+     dark map, and a new place in three steps with its cost always in view. Same bar as the 3D viewer: 0 PLACES is
+     this page, 1 2 3 open the chosen place in that mode. -->
+<body class="mappage places" data-view="list">
 <header id="topbar">
-  <h1 title="Hide / show the panel">Alpline <small class="by">by lieka</small> <small class="lite">lite</small></h1>
+  <h1 title="Alpline">Alpline <small class="by">by lieka</small> <small class="lite">lite</small></h1>
   <div class="searchbox" id="searchBox">
     <label class="vh" for="search">Find a place</label>
     <input id="search" type="search" placeholder="Find a place, or a position: 47.26 11.39" autocomplete="off">
@@ -27,13 +31,16 @@
       <label class="world" title="Off: only Swiss places are found (swisstopo), and a typed position such as 47.26 11.39 works anywhere. On: what you type is also sent to Photon, the OpenStreetMap place search run by Komoot."><input type="checkbox" id="fWorldSearch"> <span>Also search outside Switzerland <span class="muted">(sends what you type to Photon / OpenStreetMap)</span></span></label>
     </div>
   </div>
-  <span id="topCoords" class="coords" title="Position under the mouse"></span>
   <span class="grow"></span>
-  <nav class="pages" aria-label="Pages">
-    <span class="here" aria-current="page">Locations</span>
-    <a class="navlink" href="index.html" id="open3d" title="The 3D viewer">3D viewer</a>
+  <nav id="modes" aria-label="Pages">
+    <span class="mode on" aria-current="page"><span class="k">0</span>Places</span>
+    <a class="mode" data-go="prepare" href="index.html?mode=prepare" title="Can I fly here? Video reach, no-fly zones, my setup"><span class="k">1</span>Prepare</a>
+    <a class="mode" data-go="fly" href="index.html?mode=fly" title="The field page: radio, recording, GPS, battery, warnings"><span class="k">2</span>Fly</a>
+    <a class="mode" data-go="review" href="index.html?mode=review" title="Your flights: replay, readouts, pack"><span class="k">3</span>Review</a>
   </nav>
-  <details id="topMenu"><summary title="More: look, mode" aria-label="More: look, mode">···</summary>
+  <span class="grow"></span>
+  <a class="mode modeSet" data-go="settings" href="index.html?mode=settings" title="Every setting in one page">Settings</a>
+  <details id="topMenu"><summary title="More: look, mode" aria-label="More: look, mode">⋯</summary>
     <div class="menu">
       <span class="lbl">Look</span><div id="themeSlot"></div>
       <span class="lbl">Mode</span><div id="modeSlot"></div>
@@ -44,123 +51,145 @@
 
 <div id="map"></div>
 
+<!-- over the map: what the map shows (top right), where the mouse is and the new place button (bottom) -->
+<div id="layerBox" class="mapbox" role="group" aria-label="What the map shows">
+  <button type="button" id="lyrBase" title="The base map: dark, light (the paper map) or the aerial photo"><span class="lb">Map</span><b></b></button>
+  <button type="button" id="lyrZones" title="The official drone zones (FOCA), drawn by swisstopo: Switzerland only"><span class="lb">Zones</span><b></b></button>
+  <button type="button" id="lyrCache" title="The 1 km terrain tiles already on this computer"><span class="lb">Terrain here</span><b></b></button>
+</div>
+<div id="mapHint" class="mapbox hint hidden">Click the map where you will stand. The area centres on you; drag the pilot, the + or a corner to adjust.</div>
+<div id="posBox" class="mapbox"><span id="topCoords" class="coords" title="Position under the mouse"></span></div>
+<button type="button" id="bNew" class="btn primary newBtn" title="Create a place: click the map where you fly (key N)">+ New place</button>
+
 <aside id="panel">
-  <nav class="rail">
-    <button data-tab="new" title="Create a location: click the map, set it up, build (key 1)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg><span>New</span></button>
-    <button data-tab="locs" title="Your locations and update all scenes (key 2)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Saved</span></button>
-    <button data-tab="layers" title="Map layers and terrain cache (key 3)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"><path d="M12 4l9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/></svg><span>Layers</span></button>
-    <button class="railCollapse" aria-label="Settings panel" aria-controls="pbody" aria-expanded="true" title="Hide / show the panel"></button>
-  </nav>
   <div id="pbody">
 
-  <section data-tab="new">
-    <h2>Shape</h2>
-    <div class="seg" id="shapePick" role="group" aria-label="Shape">
-      <button type="button" data-shape="square" class="on" aria-pressed="true" title="A square around a centre point">Square</button>
-      <button type="button" data-shape="route" aria-pressed="false" title="A strip along a line: pilot → summit, along a ridge…">Route</button>
+  <!-- P1: your places -->
+  <section id="listView" class="view" data-view="list">
+    <div class="vhead">
+      <h2>Your places</h2><span id="locCount" class="m"></span>
+      <span class="grow"></span>
+      <label class="vh" for="locFilter">Filter the places</label>
+      <input id="locFilter" type="search" placeholder="filter" autocomplete="off">
     </div>
-    <h2 class="sub">Click on the map sets</h2>
-    <div class="seg" id="clickMode" role="radiogroup" aria-label="Click on the map sets">
-      <label class="sq"><input type="radio" name="cm" value="both" checked><span>Pilot + area</span></label>
-      <label><input type="radio" name="cm" value="pilot"><span>Pilot</span></label>
-      <label class="sq"><input type="radio" name="cm" value="center"><span>Area</span></label>
-      <label class="rt hidden"><input type="radio" name="cm" value="route"><span>Route points</span></label>
+    <div class="tablebox">
+      <table class="loctable">
+        <thead><tr><th>#</th><th>Place</th><th>Side</th><th>Detail</th><th class="n">Flights</th><th>Last</th><th></th></tr></thead>
+        <tbody id="locList"></tbody>
+      </table>
     </div>
-    <p class="hint sq">Drag the pilot tag and the + (area centre) on the map to adjust.</p>
-    <div class="rt hidden">
-      <p class="hint">Click to add points along the route (the first one is also the pilot until you move the pilot tag).
-        Drag the white dots to adjust.</p>
-      <div class="pair"><button type="button" id="bUndoPt">Undo point</button><button type="button" id="bClearRt">Clear route</button></div>
-    </div>
-  </section>
-
-  <section id="form" data-tab="new">
-    <h2>New location</h2>
-    <label class="set"><span class="k">Name</span><input id="fName" placeholder="my_spot_east" spellcheck="false"></label>
-    <p class="hint">Saved with the next number in front, e.g. <code>015_my_spot_east</code>.</p>
-    <label class="set"><span class="k">Title</span><input id="fTitle" placeholder="East ridge"></label>
-
-    <h2 class="sub">Terrain</h2>
-    <div class="set slide sq">
-      <label class="k" for="fHalf">Map size</label><output id="fHalfOut"></output>
-      <input type="range" id="fHalf" min="250" max="6000" step="250" value="2000">
-    </div>
-    <div class="set slide rt hidden">
-      <label class="k" for="fWidth">Width each side</label><output id="fWidthOut"></output>
-      <input type="range" id="fWidth" min="100" max="2000" step="50" value="500">
-    </div>
-    <label class="set"><span class="k">Detail</span><span class="ctl"><select id="fRes">
-        <option>0.5</option><option>1</option><option>2</option><option>2.5</option><option selected>5</option><option>10</option><option>20</option>
-      </select><span class="u">m</span></span></label>
-    <label class="set"><span class="k">Surface</span><select id="fSurface">
-        <option value="dtm">bare ground</option><option value="dsm">trees + buildings</option>
-      </select></label>
-
-    <h2 class="sub">Radio</h2>
-    <label class="set"><span class="k">Antenna</span><span class="ctl"><input id="fAnt" type="number" value="1.8" step="0.1" min="0"><span class="u">m</span></span></label>
-    <label class="set"><span class="k">Settings from</span><select id="fRadio"><option value="">defaults</option></select></label>
-
-    <h2 class="sub">Summary</h2>
-    <dl class="readout">
-      <div><dt>Pilot</dt><dd id="oPilot">click the map</dd></div>
-      <div><dt>Ground</dt><dd id="oHeight">–</dd></div>
-      <div><dt>Area</dt><dd id="oArea">–</dd></div>
-      <div><dt>Tiles</dt><dd id="oTiles">–</dd></div>
-      <div><dt>Size</dt><dd id="oSize">–</dd></div>
-    </dl>
-    <label class="set chk"><span class="k">Overwrite if the name exists</span><input type="checkbox" id="fOverwrite"></label>
-    <div class="pair act">
-      <button type="button" id="bSave">Save location</button>
-      <button type="button" id="bBuild" class="primary">Save &amp; build</button>
-    </div>
-    <div id="msg" class="small" role="status"></div>
-    <div id="prog" class="prog hidden">
-      <div class="progHead"><span id="progDrone"></span><b id="progTitle">Building…</b><span id="progPct"></span></div>
-      <ol id="progSteps" class="steps"></ol>
-      <div class="bar"><i id="progBar"></i></div>
-      <div id="progNow" class="small" role="status"></div>
-      <div id="progStats" class="small muted"></div>
-      <div class="chips">
-        <span><i class="lg lg-pending"></i>to get</span><span><i class="lg lg-dl"></i>downloading</span>
-        <span><i style="background:#2ecc71"></i>new</span><span><i style="background:#2ecc7155"></i>cached</span>
-        <span><i style="background:#1abc9c"></i>from earlier download</span><span><i style="background:#7f8c8d66"></i>no data</span>
-      </div>
-      <div class="row btns"><button type="button" id="progCancel" class="hidden">Cancel build</button></div>
-      <details class="help"><summary>Technical details</summary><pre id="jobLog"></pre></details>
-    </div>
-  </section>
-
-  <section data-tab="layers">
-    <h2>On the map</h2>
-    <label class="set chk"><span class="k"><i class="sw" style="background:#2ecc71"></i>Elevation, bare ground</span><input type="checkbox" class="lyr" data-l="lod_dtm" checked></label>
-    <label class="set chk"><span class="k"><i class="sw" style="background:#16a085"></i>Elevation, trees + buildings</span><input type="checkbox" class="lyr" data-l="lod_dsm" checked></label>
-    <label class="set chk"><span class="k"><i class="sw" style="background:#f1c40f"></i>Aerial photo tiles</span><input type="checkbox" class="lyr" data-l="lod_ortho"></label>
-    <label class="set chk"><span class="k"><i class="sw" style="background:#95a5a6"></i>Raw downloads only</span><input type="checkbox" class="lyr" data-l="raw" checked></label>
-    <label class="set chk"><span class="k"><i class="sw" style="background:#4fc3f7"></i>Your locations</span><input type="checkbox" class="lyr" data-l="locs" checked></label>
-    <p class="hint">The base map and the drone zones: the layers button at the top right of the map.</p>
-    <h2 class="sub">Terrain cache</h2>
-    <dl id="cacheSummary" class="readout"></dl>
-  </section>
-
-  <section data-tab="locs">
-    <h2>Your locations</h2>
-    <ul id="locList" class="loclist"></ul>
     <div id="locMsg" class="small" role="status"></div>
-    <details id="binBox" class="help hidden"><summary>Recently deleted</summary><ul id="binList" class="loclist"></ul>
-      <p class="hint">Deleted locations are kept in the <code>deleted/</code> folder until you empty it (<code>python -m fpv3d deleted --purge</code>).</p></details>
-    <p class="hint">Click a name to zoom there and load it into New (edit / rebuild).</p>
+    <details class="more" id="allBox"><summary>Update every place</summary>
+      <p class="hint">Rebuild every place with the latest features, zones and your flights (the terrain is reused).</p>
+      <div class="acts">
+        <button type="button" id="bRefreshAll" class="btn">Refresh all</button>
+        <button type="button" id="bZonesAll" class="btn" title="Only download the drone zones again (fastest)">Zones only</button>
+        <button type="button" id="bBldAll" class="btn" title="Add 3D buildings where they are missing">Buildings</button>
+      </div>
+      <label class="tick"><input type="checkbox" id="fMissing"> <span>Also build the places never built</span></label>
+      <div id="allMsg" class="small" role="status"></div>
+      <pre id="allLog" class="joblog hidden"></pre>
+    </details>
+    <details id="binBox" class="more hidden"><summary>Recently deleted</summary><ul id="binList" class="loclist"></ul>
+      <p class="hint">Deleted places are kept in the <code>deleted/</code> folder until you empty it (<code>python -m fpv3d deleted --purge</code>).</p></details>
+    <details class="more"><summary>Terrain on this computer</summary>
+      <dl id="cacheSummary" class="readout"></dl>
+      <label class="tick"><input type="checkbox" class="lyr" data-l="lod_dtm" checked> <span><i class="sw" style="background:#2ecc71"></i>Bare ground</span></label>
+      <label class="tick"><input type="checkbox" class="lyr" data-l="lod_dsm" checked> <span><i class="sw" style="background:#16a085"></i>Trees and buildings</span></label>
+      <label class="tick"><input type="checkbox" class="lyr" data-l="lod_ortho"> <span><i class="sw" style="background:#f1c40f"></i>Aerial photo</span></label>
+      <label class="tick"><input type="checkbox" class="lyr" data-l="raw" checked> <span><i class="sw" style="background:#95a5a6"></i>Downloads not prepared yet</span></label>
+      <input type="checkbox" class="lyr hidden" data-l="locs" checked aria-hidden="true" tabindex="-1">
+    </details>
+    <div id="placeCard" class="placecard hidden"></div>
   </section>
 
-  <section data-tab="locs">
-    <h2>Update all scenes</h2>
-    <div class="stack">
-      <button type="button" id="bRefreshAll" class="primary" title="Rebuild every scene with the latest features, zones and your tracks (terrain reused)">Refresh all</button>
-      <button type="button" id="bZonesAll" title="Only re-download the drone zones for every scene (fastest)">Zones only</button>
-      <button type="button" id="bBldAll" title="Add the 3D buildings to every scene that has none yet (or whose download failed)">Buildings</button>
+  <!-- P2: a new place, in three steps; the cost and the build button stay at the bottom -->
+  <section id="newView" class="view hidden" data-view="new">
+    <div class="vhead"><h2 id="newHead">New place</h2><span id="newNum" class="m"></span><span class="grow"></span>
+      <button type="button" id="bCancelNew" class="linkbtn" title="Back to your places (key Esc)">[cancel]</button></div>
+    <div class="stepsbox">
+      <div class="step" id="step1">
+        <div class="sh"><span class="k">1</span><h3>Where</h3><span class="grow"></span><span id="s1note" class="m"></span></div>
+        <div class="sb">
+          <label class="row"><span>Name</span><input id="fTitle" placeholder="East ridge"></label>
+          <label class="row sm"><span>File name</span><input id="fName" placeholder="east_ridge" spellcheck="false"></label>
+          <div class="row"><span>Shape</span>
+            <div class="seg" id="shapePick" role="group" aria-label="Shape">
+              <button type="button" data-shape="square" class="on" aria-pressed="true" title="A square around a centre point">Square</button>
+              <button type="button" data-shape="route" aria-pressed="false" title="A strip along a line: pilot to summit, along a ridge">Route</button>
+            </div></div>
+          <div id="clickMode" class="hidden" aria-hidden="true">
+            <input type="radio" name="cm" value="both" checked><input type="radio" name="cm" value="pilot"><input type="radio" name="cm" value="center"><input type="radio" name="cm" value="route">
+          </div>
+          <div class="rt hidden">
+            <p class="hint">Click to add points along the route (the first one is also the pilot until you move the pilot tag). Drag the white dots to adjust.</p>
+            <div class="acts"><button type="button" id="bUndoPt" class="btn quiet">Undo point</button><button type="button" id="bClearRt" class="btn quiet">Clear route</button></div>
+          </div>
+          <dl class="readout">
+            <div><dt>Pilot</dt><dd id="oPilot">click the map</dd></div>
+            <div><dt>Ground</dt><dd id="oHeight">–</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="step" id="step2">
+        <div class="sh"><span class="k">2</span><h3>Terrain</h3><span class="grow"></span><span id="s2note" class="m"></span></div>
+        <div class="sb">
+          <div class="slide sq"><div class="row"><label for="fHalf">Size</label><output id="fHalfOut"></output></div>
+            <input type="range" id="fHalf" min="250" max="6000" step="250" value="2000"></div>
+          <div class="slide rt hidden"><div class="row"><label for="fWidth">Width each side</label><output id="fWidthOut"></output></div>
+            <input type="range" id="fWidth" min="100" max="2000" step="50" value="500"></div>
+          <dl class="readout"><div><dt>Area</dt><dd id="oArea">–</dd></div></dl>
+          <p class="sublb">Detail: how small a thing the map shows</p>
+          <div class="seg" id="resPick" role="radiogroup" aria-label="Detail">
+            <button type="button" data-v="0.5">0.5 m</button><button type="button" data-v="1">1 m</button><button type="button" data-v="2">2 m</button>
+            <button type="button" data-v="5">5 m</button><button type="button" data-v="10">10 m</button><button type="button" data-v="20">20 m</button>
+          </div>
+          <input type="hidden" id="fRes" value="5">
+          <p class="sublb">Ground</p>
+          <div class="seg" id="surfPick" role="radiogroup" aria-label="Ground">
+            <button type="button" data-v="dtm" title="The bare ground: buildings added as blocks, trees left out">Bare ground</button>
+            <button type="button" data-v="dsm" title="The ground with its trees and buildings, as the laser saw them">With trees</button>
+          </div>
+          <input type="hidden" id="fSurface" value="dtm">
+        </div>
+      </div>
+      <div class="step" id="step3">
+        <div class="sh"><span class="k">3</span><h3>Radio</h3><span class="grow"></span><span id="s3note" class="m"></span></div>
+        <div class="sb">
+          <label class="row"><span>Settings from</span><select id="fRadio"><option value="">defaults</option></select></label>
+          <label class="row"><span>Antenna</span><span class="ctl"><input id="fAnt" type="number" value="1.8" step="0.1" min="0"><span class="u">m above ground</span></span></label>
+        </div>
+      </div>
     </div>
-    <label class="set chk"><span class="k">Also build locations never built</span><input type="checkbox" id="fMissing"></label>
-    <div id="allMsg" class="small" role="status"></div>
-    <pre id="allLog" class="joblog hidden"></pre>
+
+    <div class="buildbar">
+      <div class="cells">
+        <div><span class="lb">To download</span><b id="oDl">–</b></div>
+        <div><span class="lb">Already here</span><b id="oReady">–</b></div>
+        <div><span class="lb">Scene</span><b id="oScene">–</b></div>
+      </div>
+      <div class="notes"><div id="oTiles"></div><div id="oSize"></div></div>
+      <label class="tick" id="overBox"><input type="checkbox" id="fOverwrite"> <span>Replace the place of this name</span></label>
+      <div class="acts">
+        <button type="button" id="bBuild" class="btn primary wide">Build the place</button>
+        <button type="button" id="bSave" class="btn">Save only</button>
+      </div>
+      <div id="msg" class="small" role="status"></div>
+      <div id="prog" class="prog hidden">
+        <div class="progHead"><span id="progDrone"></span><b id="progTitle">Building…</b><span id="progPct"></span></div>
+        <ol id="progSteps" class="steps"></ol>
+        <div class="bar"><i id="progBar"></i></div>
+        <div id="progNow" class="small" role="status"></div>
+        <div id="progStats" class="small muted"></div>
+        <div class="chips">
+          <span><i class="lg lg-pending"></i>to get</span><span><i class="lg lg-dl"></i>downloading</span>
+          <span><i style="background:#2ecc71"></i>new</span><span><i style="background:#2ecc7155"></i>cached</span>
+          <span><i style="background:#1abc9c"></i>from earlier download</span><span><i style="background:#7f8c8d66"></i>no data</span>
+        </div>
+        <div class="row btns"><button type="button" id="progCancel" class="btn danger hidden">Cancel build</button></div>
+        <details class="help"><summary>Technical details</summary><pre id="jobLog"></pre></details>
+      </div>
+    </div>
   </section>
 
   </div>

@@ -7,7 +7,7 @@ import tkinter.font as tkfont
 from fpv3d.brand import APP_NAME
 
 from .common import APP
-from .style import ACC, BAD, BG, BG2, BG3, FG, FG2, GREY, MONO, MONO_S, RULE, RULE2, S, SANS
+from .style import ACC, BAD, BG, BG2, BG3, FG, GREY, MONO, MONO_S, RULE, RULE2, S, SANS
 
 
 def brand_image(name, px):
@@ -38,6 +38,8 @@ class Btn(tk.Button):
         bg, fg, edge = {"primary": (ACC, "#000", ACC), "danger": (BG2, BAD, BAD)}.get(self.kind, (BG2, FG, RULE2))
         if off:
             bg, edge = BG2, RULE
+            if not str(self["text"]).strip():          # an emptied button (nothing to do now) leaves no box behind
+                bg = edge = self.master.cget("bg")
         hover = ACC if self.kind == "primary" else BAD if self.kind == "danger" else BG3
         super().configure(bg=bg, fg=fg, activebackground=bg if off else hover,
                           activeforeground="#000" if self.kind == "primary" else "#fff" if self.kind == "danger" else FG,
@@ -154,32 +156,9 @@ class FitLabel(tk.Label):
             super().configure(text=t)
 
 
-class Pill(tk.Frame):
-    """Status pill: coloured dot + short text, fixed width (the header never moves)."""
-    def __init__(self, parent, chars, tip=None):
-        super().__init__(parent, bg=BG, highlightthickness=1, highlightbackground=RULE2)
-        self.dot = tk.Canvas(self, width=S(10), height=S(10), bg=BG, highlightthickness=0)
-        self.dot.pack(side="left", padx=(S(7), S(4)))
-        self.lab = tk.Label(self, font=MONO_S, fg=FG2, bg=BG, width=chars, anchor="w")
-        self.lab.pack(side="left", padx=(0, S(6)), pady=S(2))
-        if tip:
-            Tip(self, tip)
-
-    def set(self, text, color=None):
-        n = int(self.lab.cget("width"))
-        self.lab.configure(text=text if len(text) <= n else text[:n - 1] + "…")
-        self.dot.delete("all")
-        r = S(4)
-        c = S(5)
-        if color:
-            self.dot.create_oval(c - r, c - r, c + r, c + r, fill=color, outline="")
-        else:
-            self.dot.create_oval(c - r, c - r, c + r, c + r, outline=FG2)
-
-
 # the pages: key, label, tooltip (in this order in the header or the key bar, F1 to F7: chrome.py)
 PAGES = (("home", "home", "The chosen place, big: fly it in 3D (F1)"),
-         ("map", "map", "Your locations on the map"),
+         ("map", "places", "Your places on the map"),
          ("drone", "drone", "Drone and radio on USB: download the blackbox, start a live flight"),
          ("phone", "phone", f"Open {APP_NAME} on your phone (same Wi-Fi or the phone's hotspot)"),
          ("checks", "checks", f"Run {APP_NAME}'s own tests on this computer"),

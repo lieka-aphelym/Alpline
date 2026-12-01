@@ -81,7 +81,7 @@ def first_start_folder(root) -> bool:
     from tkinter import filedialog, messagebox
     ans = messagebox.askyesnocancel(
         f"{APP_NAME}: your files",
-        f"Where should {APP_NAME} keep your locations, flights and downloaded maps?\n\n"
+        f"Where should {APP_NAME} keep your places, flights and downloaded maps?\n\n"
         f"Yes: in {paths.DEFAULT_DATA}\n"
         "No: choose a folder (for example your existing fpv3d project folder, to keep everything you already have)",
         parent=root)

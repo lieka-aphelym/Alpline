@@ -348,11 +348,9 @@ svg.drn.l-hover .dr { animation: drn-hover 2.4s ease-in-out infinite; }
 .lvHero b { display: block; font: 700 13px var(--mono); letter-spacing: .05em; text-transform: uppercase; }
 .lvHero[data-state="lost"] b { color: var(--bad); }
 .lvHero #liveStatus { display: block; font-size: 13px; color: var(--t-fg2); line-height: 1.35; }
-.lvLbl { display: block; font: 700 12px var(--mono); color: var(--t-fg2); letter-spacing: .08em; text-transform: uppercase; margin: 2px 0 4px; }
 #liveConnectBox { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 #liveConnectBox > select { width: 100%; }
 #panel button.lvWide, button.lvWide { width: 100%; padding: 7px; }
-.lvNote { font-size: 13px; color: var(--t-fg2); background: var(--t-bg2); border-left: 3px solid var(--t-acc); padding: 6px 8px; }
 .lvTiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 8px; transition: opacity .3s; }
 .lvTiles > div { background: var(--t-bg2); border: 1px solid var(--t-rule); padding: 6px 2px; text-align: center; min-width: 0; }
 .lvTiles b { display: block; font: 700 16px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -368,12 +366,6 @@ html[data-theme="dark"] .lvLost > b, html:not([data-theme]) .lvLost > b { color:
 /* a flight another screen started: offered to follow, above the connection form */
 .lvRunning { background: color-mix(in srgb, var(--ok) 12%, var(--t-bg)); border-left: 3px solid var(--ok); padding: 8px;
   margin: 0 0 8px; display: flex; flex-direction: column; gap: 6px; }
-details.lvFold { border-top: 1px dashed var(--t-rule); padding: 6px 0 2px; }
-details.lvFold > summary { cursor: pointer; font: 13px var(--mono); list-style: none; }
-details.lvFold > summary::before { content: "▸ "; color: var(--t-fg2); }
-details.lvFold[open] > summary::before { content: "▾ "; }
-details.lvFold > summary em { display: block; font-style: normal; font-size: 12px; color: var(--t-fg2); margin-left: 14px; }
-details.lvFold[open] > summary { margin-bottom: 6px; }
 .lvPilot { border-top: 1px solid var(--t-rule); padding: 6px 0; margin-bottom: 4px; }
 .lvPilot .btns { flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .lvPilot button { font-size: 12px !important; padding: 2px 6px !important; }
@@ -405,7 +397,6 @@ body.sim-on .droneAgl { display: none !important; }
 .batTile span { font: 11px var(--mono); color: var(--t-fg2); text-transform: uppercase; letter-spacing: .5px; }
 .batTile div { font-size: 12px; line-height: 1.3; color: var(--t-fg2); }
 .batCanvas { display: block; width: 100%; height: 120px; }
-.batH { font: 700 12px var(--mono); letter-spacing: 1px; text-transform: uppercase; margin: 10px 0 4px; }
 #batPack { width: 100%; }
 #batPack.ask { border-color: var(--t-acc); color: var(--t-acc); }
 #timeline.withBat { flex-wrap: wrap; width: min(860px, calc(100vw - 24px)) !important; padding-bottom: 4px !important; }

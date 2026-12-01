@@ -13,6 +13,8 @@ import threading
 import time
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
@@ -99,6 +101,17 @@ def test_build_add_rename_delete_restore():
     d.run("build", "locations/001_field.yaml")
     m = d.scene("001_field")
     assert m["name"] == "001_field" and (d.dir / "scenes" / "001_field" / "terrain.f32").exists()
+    # roads and paths for the flat maps: the fake has a main road running east, a footpath north and a road in a
+    # tunnel, which is left out (it cannot be seen from the air)
+    assert m["roads"]["file"] == "roads.json" and m["roads"]["count"] == 2, m["roads"]
+    roads = {r["k"]: r["p"] for r in json.loads((d.dir / "scenes" / "001_field" / "roads.json").read_text())["items"]}
+    (x0, y0), (x1, y1) = roads["major"]
+    assert x1 - x0 == pytest.approx(600, abs=2) and y1 == pytest.approx(y0, abs=1), roads["major"]
+    (x0, y0), (x1, y1) = roads["path"]
+    assert y1 - y0 == pytest.approx(420, abs=2) and x1 == pytest.approx(x0, abs=1), roads["path"]
+    g = m["grid"]
+    import mock_stac
+    assert x0 == pytest.approx(mock_stac.VILLAGE[0][0] - g["min_e"], abs=1), "local metres from the south-west corner"
 
     log = demo_log(d.dir / "logs" / "flight1.csv")
     d.run("add-log", "locations/001_field.yaml", str(log))
@@ -123,6 +136,17 @@ def test_build_add_rename_delete_restore():
     assert (d.dir / "locations" / "001_ridge.yaml").exists()
     m = d.scene("001_ridge")
     assert len(m["tracks"]) == 1 and (d.dir / "scenes" / "001_ridge" / m["tracks"][0]["file"]).exists()
+
+    # one flight deleted from the Review mode: out of the scene, kept under deleted/, not offered as a location
+    track = d.dir / "scenes" / "001_ridge" / m["tracks"][0]["file"]
+    code = ("from pathlib import Path; from fpv3d import trash; "
+            f"print(trash.delete_track('001_ridge', '001_field_first_flight', Path(r'{d.dir / 'scenes'}'), log=lambda *_: None)); "
+            "print([x['folder'] for x in trash.list_deleted()])")
+    r = subprocess.run([sys.executable, "-c", code], cwd=d.dir, env=d.env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert d.scene("001_ridge")["tracks"] == [] and not track.exists()
+    assert "_flight_" not in r.stdout.splitlines()[-1]
+    assert list((d.dir / "deleted").glob("*_001_ridge_flight_001_field_first_flight/track.json"))
 
 
 def test_rename_refuses_to_overwrite():

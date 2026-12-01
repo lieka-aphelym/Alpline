@@ -23,6 +23,7 @@ from PIL import Image
 
 from . import logs as logmod
 from . import buildings as bldmod
+from . import roads as roadmod
 from . import geozones, progress, radio
 from . import terrain as terrainmod
 from .config import VALID_RES, LocationConfig
@@ -690,6 +691,7 @@ def _build(cfg: LocationConfig, scenes_dir: Path, cache: Path, extra_logs=(), sk
     tracks = add_tracks(cfg, terrain, pilot, out, list(log_paths) + redo, keep)
     progress.emit("phase", id="zones", label="Drone zones (FOCA)")
     zones = _zones(out, grid, cache, refresh, tsources)
+    extras["roads"] = roadmod.write_scene_roads(out, grid, cache, refresh)   # for the flat maps
 
     lat, lon = unproject((grid.min_e + grid.max_e) / 2, (grid.min_n + grid.max_n) / 2, grid.crs)
     meta = dict(

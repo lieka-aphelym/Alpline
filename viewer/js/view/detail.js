@@ -70,7 +70,7 @@ export function initDetail({ S, scene3, camera, controls, terrainVS, terrainFS, 
     if (!S.meta.detail) return;
     try {
       const r = await fetch(`${api}/ortho?scene=${encodeURIComponent(S.meta.name)}&x0=${x0}&y0=${y0}&x1=${x1}&y1=${y1}&px=${PHOTO_PX}`);
-      if (!r.ok) { mat.uniforms.uOrtho.value = S.terrainMat.uniforms.uOrtho.value; mat.uniforms.uOrthoRect.value.set(0, 0, 1, 1); return; }
+      if (!r.ok || r.status === 204) { mat.uniforms.uOrtho.value = S.terrainMat.uniforms.uOrtho.value; mat.uniforms.uOrthoRect.value.set(0, 0, 1, 1); return; }
       const bmp = await createImageBitmap(await r.blob(), { imageOrientation: 'flipY' });
       const tex = new THREE.Texture(bmp);
       tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 8; tex.needsUpdate = true;
@@ -142,7 +142,7 @@ export function initDetail({ S, scene3, camera, controls, terrainVS, terrainFS, 
   let lastCheck = 0;
   return {
     enabled: true,
-    info: `${baseRes.toFixed(1)} m overview · ${g.res} m within ${Math.round(sizeM / 2)} m of the view centre`,
+    info: `${baseRes.toFixed(1)} m overview, ${g.res} m within ${Math.round(sizeM / 2)} m of the view centre`,
     /** call every frame; cheap */
     update(now) {
       if (!st.enabled || st.busy || now - lastCheck < 250 || (st.failed || 0) > 3) return;

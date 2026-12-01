@@ -7,11 +7,9 @@
 ```bash
 python -m fpv3d map
 ```
-This opens a map in your browser, on Switzerland at first (move or search to go anywhere). It shows:
-- every 1 km tile you have already cached, coloured by kind; finer resolution is drawn more opaque
-- your locations, as a rectangle for the area and a small [p] tag for the pilot
+This opens the **places page** (*0 Places* in the bar of every page). On the left, **your places** as a table: number, name, side, detail, flights, the day of the last flight and a state (*built*, *zones old* when the zone copy is over a week old, *not built*). Click a row (or its square on the map) for its card: how far the video reaches, how much is in sight at 30 m, its zones and when they were checked, and **Prepare** (the 3D viewer in mode 1), **Edit and rebuild**, **Rename**, **Delete**. The bar's 1, 2 and 3 (and the keys) open the chosen place in that mode. Under the table: *Update every place*, *Recently deleted*, and *Terrain on this computer* (the 1 km tiles you have already cached, shown on the map with *Terrain here*). The map is dark by default; *Map* in its top right corner switches to the light paper map or the aerial photo, *Zones* shows or hides the official drone zones.
 
-Click the map to set the pilot and the area, or drag the [pilot] / [+] markers. You can also search for a place. Then pick the size, detail level and radio settings. Before you save, it tells you how many tiles are already cached and roughly how much would be downloaded. **Save & build** creates `locations/<name>.yaml`, builds the scene and links straight to the 3D view. While it builds, the location's 1 km tiles are drawn on the map and fill up as they download: dashed = still to get, blue outline = downloading, bright = just downloaded, dark = already cached, grey = no data. A card shows the steps (Terrain → Photo → Shadows → Logs → Zones), an overall bar, tile counters and the download speed. The full build log is under *Technical details*. The basemap and place search need internet; cached tiles and your locations show either way. What you type in the search box goes to swisstopo's place search. Places outside Switzerland are found once you tick *also search outside Switzerland* under the box: what you type then also goes to Photon (the OpenStreetMap search run by Komoot). It is off until you tick it, and the choice is remembered. A typed position such as `47.26 11.39` is used as it is and sent nowhere.
+**A new place:** *+ New place*, or click the map where you will stand. The steps open on the right of the map: **1 Where** (its name, square or route; the pilot's position and ground height), **2 Terrain** (size, detail, bare ground or with trees) and **3 Radio** (whose radio settings to start from, the antenna height). Drag the pilot, the + (the centre) or a corner of the square to adjust. Under the steps, what it will cost stays in view: what has to be downloaded, what is already on this computer, the scene's size (and the memory a build needs). **Build the place** creates `locations/<name>.yaml`, builds the scene and links straight to the 3D view; **Save only** keeps the file for later. While it builds, the location's 1 km tiles are drawn on the map and fill up as they download: dashed = still to get, blue outline = downloading, bright = just downloaded, dark = already cached, grey = no data. A card shows the steps (Terrain → Photo → Shadows → Logs → Zones), an overall bar, tile counters and the download speed. The full build log is under *Technical details*. The basemap and place search need internet; cached tiles and your locations show either way. What you type in the search box goes to swisstopo's place search. Places outside Switzerland are found once you tick *also search outside Switzerland* under the box: what you type then also goes to Photon (the OpenStreetMap search run by Komoot). It is off until you tick it, and the choice is remembered. A typed position such as `47.26 11.39` is used as it is and sent nowhere.
 
 ## A new spot
 
@@ -75,6 +73,9 @@ What is different there:
   B4UFLY). About 2 MB of heights and 1 MB of photo per square kilometre.
 - **No drone zones**: check the official drone map of the country you fly in.
 - **3D buildings** come from OpenStreetMap, with heights from its tags or a default.
+- **Roads and paths** on the flat maps (styles A and B) come from OpenStreetMap too, everywhere, for the area and up to
+  2 km around it. A place built before they existed gets them the first time its map is opened with internet; they
+  are then kept with the place, so they show offline in the field.
 - The **map page** works there too: type a position (`47.26 11.39`) or tick *also search outside Switzerland* and
   search a place, then click, save and build. The
   basemap switches to OpenStreetMap outside Switzerland; a satellite layer is in the layers menu.
@@ -92,7 +93,7 @@ swisstopo data where it exists, the worldwide model and the satellite photo for 
 
 Sometimes you only fly along a line: from your takeoff spot to a summit, or along a ridge. A **route** location keeps only a strip along that line instead of a whole square. That means far fewer tiles to download (a 5 km route with 500 m each side is about 6 km² instead of 50–100 km²), faster builds, and room for finer detail.
 
-- **Create one on the map page:** *[new] → Shape → Route*. Click points along the route, drag the white dots to adjust, and set the width on each side (100 m – 2 km, default 500 m). The first point is also the pilot until you move [pilot]. The preview shows the strip, its tiles (already cached or not), the download size and the area a square would have needed. *Undo point* / *Clear route* fix mistakes.
+- **Create one on the places page:** *+ New place → Shape → Route*. Click points along the route, drag the white dots to adjust, and set the width on each side (100 m – 2 km, default 500 m). The first point is also the pilot until you move [pilot]. The preview shows the strip, its tiles (already cached or not), the download size and the area a square would have needed. *Undo point* / *Clear route* fix mistakes.
 - **In a location file:**
   ```yaml
   corridor:
@@ -103,7 +104,7 @@ Sometimes you only fly along a line: from your takeoff spot to a summit, or alon
   ```
   (instead of `center` / `half_size_m`; the pilot defaults to the first point).
 - **Build:** only the tiles the strip touches are downloaded in full detail. The signal from the pilot to the strip can cross terrain outside it, so the area between the pilot and the route gets a coarse 10 m bare-ground model; it's small and only used for the signal analysis. Shadows, 3D volumes and buildings are computed for the strip only.
-- **Viewer:** only the strip is drawn, with the route as an orange line. *[signal] → Side view along the route* shows a side view along the route:
+- **Viewer:** only the strip is drawn, with the route as an orange line. *Prepare → On the map → Side view along the route* shows a side view along the route:
   - the ground
   - the height below which you have **no line of sight** to the pilot (indigo band)
   - the Fresnel line (amber) and the predicted signal-loss line (red, dashed)
@@ -133,7 +134,7 @@ python -m fpv3d buildings                          # every built scene that has 
 python -m fpv3d buildings locations/my_spot.yaml   # one scene (redone even if it has some)
 python -m fpv3d buildings --all                    # redo all of them
 ```
-The same thing is available as the *Buildings* button on the map page ([saved]).
+The same thing is available as the *Buildings* button on the places page (*Update every place*).
 
 ## Terrain cache (memoised levels of detail)
 
@@ -170,14 +171,14 @@ python -m fpv3d refresh-all --full        # also rebuild the terrain from the ca
 python -m fpv3d refresh-all --missing     # also build locations that were never built
 python -m fpv3d refresh-all --only my_spot my_other_spot
 ```
-The same thing is available as buttons on the map page (*Update all scenes*). One scene failing doesn't stop the others, and a summary is printed at the end.
+The same thing is available as buttons on the places page (*Update every place*). One scene failing doesn't stop the others, and a summary is printed at the end.
 
 ## Renaming locations and logs
 
 File names are kept plain: lowercase letters, digits, `_` and `-`, with no spaces, accents or emoji. That makes them easy to type, sort and copy. Display titles can contain accents (emoji are removed).
 
 - **In the viewer:** use *[map] → This location → [rename]* to change the title and file name of the location, or *[flights] → [rename]* next to the log picker to rename the selected log.
-- **On the map page:** use *[saved] → [rename]* next to a location.
+- **On the places page:** choose the place, then *Rename* on its card.
 
 ```bash
 python -m fpv3d rename location t my_spot_north --title "My spot, north" # yaml, scene folder, logs/sim/<name>/
@@ -190,7 +191,7 @@ A rename moves the location file, the built scene, the simulator logs and the pr
 
 ## Deleting locations
 
-On the map page, *[saved] → [delete]* next to a location (or *[map] → This location → [delete]* in the 3D viewer) deletes it after a confirmation. Nothing is destroyed right away: the location file, its 3D scene and its training flights move to the `deleted/` folder.
+On the places page, choose the place and *Delete* on its card (or *[map] → This location → [delete]* in the 3D viewer) deletes it after a confirmation. Nothing is destroyed right away: the location file, its 3D scene and its training flights move to the `deleted/` folder.
 - **Undo:** use *Undo* just after deleting, *[restore]* under *Recently deleted*, or `python -m fpv3d restore <name>`.
 - **Kept:** the terrain cache (shared by all locations) and your own flight logs outside `logs/sim/` are never touched.
 

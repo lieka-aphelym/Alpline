@@ -6,7 +6,7 @@ export function fmtTime(s) {
   s = Math.max(0, s); const m = Math.floor(s / 60);
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 }
-export const fmtDist = (m) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`);
+export { fmtDist } from '../core/format.js';
 export const lerp = (a, b, t) => a + (b - a) * t;
 
 export const G = 9.80665;

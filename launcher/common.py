@@ -133,3 +133,13 @@ def open_file(f):
             subprocess.Popen(["xdg-open", str(f)])
     except Exception:                                          # noqa: BLE001
         pass
+
+
+def place_title(l) -> str:
+    """A place's words without its number: a title that repeats the file name ('001_AMC') reads 'AMC'. Used by the
+    home page and the map page, so a place reads the same everywhere."""
+    num, rest = split_name(l["name"])
+    t = (l.get("title") or rest).strip()
+    if num and t.lower().startswith(num + "_"):
+        t = t[len(num) + 1:]
+    return t.replace("_", " ")

@@ -153,7 +153,7 @@ try:
             # things that change must not change the window's size
             app.say("a very long message " * 20, "bad")
             app.server_pill.set("server full :8000 → lite and much more text", "#3ddc84")
-            app.map.card.title.set("001 · " + "A VERY LONG LOCATION NAME " * 6)
+            app.map.card.title.set("001  " + "A VERY LONG LOCATION NAME " * 6)
             app.map.info.set("hover text " * 30)
             app._devices_changed({"COM7": dict(kind="drone", port="COM7", board="FLWO", firmware="Betaflight 4.5.1 " * 4,
                                                flash_total=2 ** 24, flash_used=2 ** 20)})
@@ -345,10 +345,10 @@ def test_qr_code_matches_the_pages():
 
 
 def test_home_page_reads_a_scene():
-    """The home page's numbers and the terminal look's relief come from the scene's own files."""
+    """The home page's numbers, the terminal look's contour lines and the last flights come from the scene's own files."""
     import numpy as np
     from fpv3d import paths
-    from launcher.home import LEVELS, relief, scene_facts
+    from launcher.home import contour_relief, flight_label, place_title, recent_flights, scene_facts
     data = Path(tempfile.mkdtemp(prefix="alpline_home_"))
     sd = data / "scenes" / "001_hill"
     sd.mkdir(parents=True)
@@ -365,11 +365,20 @@ def test_home_page_reads_a_scene():
         f = scene_facts("001_hill")
         assert (f["width_km"], f["height_km"], f["res"], f["buildings"]) == (1.0, .5, 10, 12)
         assert abs(f["seen30"] - .6) < 1e-9 and f["range_km"] == 2.1 and round(f["ground"]) == 1000
-        levels, at = relief("001_hill", 40)
-        assert levels.shape == (20, 40) and 0 <= levels.min() and levels.max() <= LEVELS - 1   # square cells
-        assert levels[10, 30] > levels[10, 34]                  # the hill's west face, lit from the west, is brighter
-        assert levels[10, 2] == levels[10, 6]                   # flat ground: one even shade
-        assert at == (4, 10)                                    # the pilot, 10 % from the west, mid-height
-        assert scene_facts("nothing") == {} and relief("nothing", 40) is None
+        assert f["pilot_xy"] == (100, 250) and f["size"] == (1000, 500)
+        img = np.asarray(contour_relief("001_hill", 80, 40, light="#404040", dark="#000000", line="#808080", index="#ffffff"))
+        assert img.shape == (40, 80, 3)
+        lines = (img[..., 0] == 0x80) | (img[..., 0] == 0xff)
+        assert lines[:, 55:].sum() > 20 and lines[:, :30].sum() == 0   # rings round the hill in the east, none on the flat west
+        assert scene_facts("nothing") == {} and contour_relief("nothing", 8, 8, "#000000", "#000000", "#000000", "#000000") is None
+        # the last flights, newest first, training flights left out, each named by its own words
+        (sd / "scene.json").write_text(json.dumps(dict(json.loads((sd / "scene.json").read_text(encoding="utf-8")), tracks=[
+            dict(name="001_hill_2026-11-29_vol3_live", file="t3.json", duration_s=372, max_dist_m=640),
+            dict(name="001_hill_sim_2026-11-30_1200", file="s.json", duration_s=60, max_dist_m=10),
+            dict(name="001_hill_2026-10-04_first", file="t1.json", duration_s=200, max_dist_m=1900)])), encoding="utf-8")
+        rows = recent_flights([dict(name="001_hill", built=True)])
+        assert [r["day"] for r in rows] == ["2026-11-29", "2026-10-04"] and rows[0]["far"] == 640
+        assert flight_label("001_hill", rows[0]["name"]) == "vol3 live"
+        assert place_title(dict(name="001_amc", title="001_AMC")) == "AMC" and place_title(dict(name="002_x", title="Ridge")) == "Ridge"
     finally:
         paths.DATA = old

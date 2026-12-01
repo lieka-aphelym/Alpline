@@ -35,12 +35,6 @@ body.mappage { overflow: hidden; background: var(--t-bg); }
 #topbar .grow { flex: 1; }
 #topbar .coords { font: 500 12px var(--mono); letter-spacing: .5px; color: var(--t-fg2); font-variant-numeric: tabular-nums;
   min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#topbar .pages { display: flex; align-items: stretch; height: 100%; }
-#topbar .pages > * { display: flex; align-items: center; padding: 0 12px; font: 600 13px var(--mono); text-decoration: none;
-  border-bottom: 2px solid transparent; }
-#topbar .pages .here { color: var(--t-fg); border-bottom-color: var(--t-acc); }
-#topbar .pages a { color: var(--t-fg2) !important; }
-#topbar .pages a:hover { color: var(--t-fg) !important; }
 
 /* the place search: the results (and the opt-in for the worldwide search) drop down under it */
 .searchbox { position: relative; width: min(420px, 34vw); flex: none; }
@@ -118,10 +112,6 @@ body.mappage { overflow: hidden; background: var(--t-bg); }
 .mappage .set.slide { grid-template-columns: 1fr auto; row-gap: 4px; padding: 10px 0 8px; }
 .mappage .set.slide output { font: 600 13px var(--mono); color: var(--t-fg) !important; margin: 0; }
 .mappage .set.slide input[type=range] { grid-column: 1 / -1; margin: 6px 0 2px; }
-/* a switch: the words on the left, the box on the right */
-.mappage .set.chk { grid-template-columns: minmax(0, 1fr) auto; cursor: pointer; }
-.mappage .set.chk .k { display: flex; align-items: center; gap: 10px; color: var(--t-fg); }
-.mappage .set.chk input { margin: 0; }
 i.sw { width: 12px; height: 12px; border-radius: 0; display: inline-block; flex: none; }
 
 /* what will be built: compact readout rows, figures in mono */
@@ -241,8 +231,6 @@ path.tp-scan { animation: tpScan 2.2s ease-in-out infinite; }
   .mappage #topbar { gap: 8px; padding: 0 10px; }
   #topbar h1 { font-size: 0; letter-spacing: 0; gap: 0; }       /* the logo alone: room for the search */
   #topbar h1 small { display: none; }
-  #topbar .pages .here { display: none; }
-  #topbar .pages a { padding: 0 6px; }
   #map { bottom: var(--sheet); }
   .mappage:has(#panel.collapsed) #map { bottom: 52px; }
   .mappage #panel { top: auto !important; border-right: 0; border-top: 1px solid var(--t-rule2) !important; }
@@ -260,5 +248,5 @@ path.tp-scan { animation: tpScan 2.2s ease-in-out infinite; }
   .mappage { --tb: 44px; --rw: 64px; --bw: 250px; }
   .mappage #panel { top: var(--tb) !important; }
   .mappage #pbody { width: var(--bw) !important; padding: 0 14px 20px; }
-  #topbar .pages .here, #topbar .coords { display: none; }
+  #topbar .coords { display: none; }
 }
