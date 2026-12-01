@@ -368,7 +368,23 @@ def _in_data(a) -> None:
             setattr(a, k, fix(getattr(a, k)))
 
 
+def _utf8_output():
+    """What commands print is read as UTF-8 by the launcher and the server. They ask for it with PYTHONIOENCODING,
+    but the packaged alpline-cli.exe ignores that variable: its pipes got Windows' ANSI code page, and the '→' of
+    "added to" stopped a blackbox download after its first flight (field test, 29 Nov 2026). So set it here, for
+    every way the program is started. A console keeps its own encoding; nothing printed may stop a command."""
+    for s in (sys.stdout, sys.stderr):
+        try:
+            if s.isatty():
+                s.reconfigure(errors="replace")
+            else:
+                s.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):    # replaced or closed streams (tests, no console)
+            pass
+
+
 def main(argv=None):
+    _utf8_output()
     p = argparse.ArgumentParser(prog="fpv3d", description="3D FPV flight & signal visualiser on real terrain "
                                             "(swisstopo in Switzerland, worldwide data elsewhere)")
     p.add_argument("--scenes", default=str(ROOT / "scenes"), help="output folder for scenes")
