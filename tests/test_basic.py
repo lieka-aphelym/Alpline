@@ -39,6 +39,16 @@ def test_relative_altitude():
     assert list(z) == [1500, 1510, 1520]
 
 
+def test_live_log_armed_height_is_above_take_off():
+    """Radio telemetry from Betaflight: sea-level altitude while disarmed, height above the arming point while armed.
+    The field test's live logs were drawn ~650 m under the ground. Two flights from two places, landing in between."""
+    alt = np.array([691.0, 691, 5, 40, 52, 3, 688, 688, 2, 30, 0, 690])
+    ground = np.array([690.0, 690, 690, 700, 720, 690, 687, 687, 687, 650, 687, 689])
+    tr = logs.Track("x", "csv", np.arange(12.0), np.zeros(12), np.zeros(12), alt)
+    z = logs.resolve_altitude_amsl(tr, ground)
+    assert list(z) == [691, 691, 695, 730, 742, 693, 688, 688, 689, 717, 687, 690], list(z)
+
+
 def test_los_blocked_by_wall():
     grid = Grid(0, 0, 1000, 1000, 10)
     dem = np.full(grid.shape, 1000, np.float32)
@@ -494,6 +504,39 @@ def test_blackbox_read():
         t = read_csv(out)
         assert t.source_format == "blackbox" and len(t.t) == 300, (t.source_format, len(t.t))
     assert _alt_scale({}, [12150]) == 0.1 and _alt_scale({}, [1215]) == 1.0
+
+
+def test_blackbox_cut_short_keeps_what_came_before():
+    """A full flash (or a cut power) ends the log in the middle of a frame. The field test's 15 min flight was
+    rejected whole for its last few bytes; the part before must be kept."""
+    import tempfile
+    try:
+        import orangebox  # noqa: F401
+    except ImportError:
+        print("  (orangebox not installed: skipped)")
+        return
+    sys.path.insert(0, str(Path(__file__).parent))
+    from make_bbl import flight
+    from fpv3d.blackbox import flights_in
+    whole = flight(46.5553, 7.0305, 1215, seconds=30)
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "LOG00001.BBL"
+        f.write_bytes(whole[:int(len(whole) * 0.7)] + b"I\xff\xff")       # stops inside a frame, no end marker
+        fl = flights_in(f)
+        assert len(fl) == 1 and fl[0]["rows"], fl
+        assert 15 < fl[0]["seconds"] < 25, fl[0]["seconds"]
+
+
+def test_commands_print_utf8_whatever_the_pipe_asks():
+    """The packaged alpline-cli.exe ignores PYTHONIOENCODING: its pipes got the ANSI code page and one '→' stopped a
+    blackbox download after its first flight. The command sets UTF-8 itself."""
+    import os
+    import subprocess
+    code = "from fpv3d.cli import _utf8_output; _utf8_output(); print('flight 1: 4.5 min → added to x')"
+    r = subprocess.run([sys.executable, "-c", code], cwd=str(Path(__file__).parent.parent), capture_output=True,
+                       env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+    assert r.returncode == 0, r.stderr
+    assert "→ added" in r.stdout.decode("utf-8"), r.stdout
 
 
 def test_surroundings_are_sewn_to_the_area():
