@@ -2,6 +2,8 @@
 // warnings for the pilot, and the last known position + likely impact zone when the link is lost.
 import * as THREE from 'three';
 import { createWarner } from './warn.js';
+import { turnRate, predict, glideLeft, NO_GLIDE_M } from './glide.js';
+import { createLinkWatch } from './linkwatch.js';
 import { mountDrone } from '../core/drone.js';
 import { createDroneMarker } from '../view/marker.js';
 import { createPilotMarker, textSprite } from '../view/pilotmark.js';
@@ -14,7 +16,8 @@ const $ = (id) => document.getElementById(id);
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const fmtDist = (m) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`);
 
-export function initLive({ S, scene3, camera, controls, toWorld, demHeight, signalHeight = demHeight, onSaved, onStart }) {
+export function initLive({ S, scene3, camera, controls, toWorld, demHeight, signalHeight = demHeight, onSaved, onStart, field = null }) {
+  const LW = createLinkWatch();                          // the measured set of warnings (radio link statistics)
   const W = createWarner({ S, demHeight, ceil: (x, y) => liveCeil(x, y),
     el: { box: $('warnBox'), title: $('warnTitle'), text: $('warnText'), detail: $('warnDetail'), dial: $('warnDial'), hand: $('warnHand') } });
   const st = { fixes: [], pilot: null, pilotManual: false, pilotLocked: false, rel: false, on: false, seq: 0, poll: null, calib: null, calibN: 0, calibSum: 0, last: null, prev: null, lost: false, trail: [], fps: 0 };
@@ -101,6 +104,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
   MK.setVisible(false);
   const mk = { vel: new THREE.Vector3(), color: 0x22d3ee, css: '#22d3ee', agl: null, groundY: null, estimated: false };
   const _gw = new THREE.Vector3();
+  const _tw = new THREE.Vector3();
   function placeMarker(x, y, z, vx, vy, vz) {
     toWorld(x, y, z, drone.position);
     mk.vel.set(vx, vz * S.exag, -vy);
@@ -136,7 +140,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
   function summaries() {
     const modes = { mixed: 'sounds + voice', sounds: 'sounds only', voice: 'voice + beeps', off: 'off' };
     const on = 7 - W.cfg.muted.length;
-    $('warnSum').textContent = `${modes[W.cfg.mode] || W.cfg.mode} · ${on} of 7 sounds · ${W.cfg.lookahead} s ahead`;
+    $('warnSum').textContent = `${W.cfg.calm ? 'calm · ' : ''}${modes[W.cfg.mode] || W.cfg.mode} · ${on} of 7 sounds · through ${W.cfg.tolerance} m`;
     $('recSum').textContent = [$('liveSave').checked ? 'saves the flight' : 'not saved', $('liveFollow').checked ? 'follows the drone' : 'free camera'].join(' · ');
     $('calSum').textContent = st.rel ? 'armed: height above the take-off point' : st.manual != null ? `manual ${st.manual} m` : st.calib != null ? `automatic (${st.calib >= 0 ? '+' : ''}${st.calib.toFixed(0)} m)` : 'automatic';
   }
@@ -192,6 +196,10 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
   $('warnLook').value = W.cfg.lookahead; $('warnLookOut').textContent = `${W.cfg.lookahead} s`;
   $('warnLook').oninput = () => { W.cfg.lookahead = +$('warnLook').value; $('warnLookOut').textContent = `${W.cfg.lookahead} s`; W.save(); };
   $('warnTest').onclick = () => W.test();
+  $('warnCalm').checked = W.cfg.calm;
+  $('warnCalm').onchange = () => { W.cfg.calm = $('warnCalm').checked; W.save(); summaries(); };
+  $('warnTol').value = W.cfg.tolerance;
+  $('warnTol').onchange = () => { W.cfg.tolerance = Math.max(0, Math.min(80, +$('warnTol').value || 0)); $('warnTol').value = W.cfg.tolerance; W.save(); summaries(); };
   // battery warnings: the pack (cells, capacity, its measured resistance), the share to land at, the low level
   const BC = W.bat.cfg;
   $('batWarnOn').checked = BC.on; $('batWarnPct').value = BC.landPct; $('batWarnLow').value = BC.low; $('batWarnHalf').checked = BC.half;
@@ -282,10 +290,11 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
 
   function begin({ follow: following, label, started = null, openFor = 0 }) {
     st.follow = following; st.started = started; st.connLabel = label;
+    field?.linked({ follow: following, label });
     $('liveRunning').classList.add('hidden'); $('liveConnect').classList.remove('hidden');
     $('liveEndAll').classList.toggle('hidden', !following);
     $('liveDisconnect').textContent = following ? '[stop following]' : '[disconnect]';
-    W.bat.reset(); batApply();
+    W.bat.reset(); batApply(); LW.reset(); st.measured = null;
     st.reconn = false;
     Object.assign(st, { armedShown: false, flying: false, seenGround: false, takeoffT: null, lastAt: 0, estAt: 0, gpsEvery: null, frameEvery: null,
       fixes: [], pilotLocked: false, rel: false, relBase: null, calibs: [] });
@@ -338,6 +347,7 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
   async function disconnect({ end = !st.follow, why = '' } = {}) {
     const wasFollowing = st.follow;
     clearInterval(st.poll); clearInterval(st.tickTimer); st.on = false; st.follow = false;
+    field?.unlinked();
     keepAwake(false); $('liveSilent').classList.add('hidden');
     $('liveConnectBox').classList.remove('hidden'); $('liveTiles').classList.add('hidden'); $('liveConnBar').classList.add('hidden');
     hero('off'); $('liveStatus').textContent = 'pick the radio and connect';
@@ -418,6 +428,8 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
       $('lvBattSub').textContent = s.mah != null ? `per cell · ${b.used != null ? `${Math.round(b.used * 100)} %` : `${Math.round(s.mah)} mAh`}` : 'per cell';
       $('lvBattSub').title = `${s.voltage.toFixed(1)} V pack, ${b.cells}S` + (s.mah != null ? ` · ${Math.round(s.mah)} mAh used` : '');
       $('lvBatt').parentElement.classList.toggle('batLow', b.cell < W.bat.cfg.low || (b.used ?? 0) >= W.bat.cfg.landPct / 100);
+      const pk = $('batWarnPack');
+      field?.battery({ ...b, low: W.bat.cfg.low }, s.mah, pk?.value ? pk.options[pk.selectedIndex]?.text : null);
     }
     if (ev && ev.level !== 'info') $('liveMsg').textContent = ev.text;
   }
@@ -447,9 +459,16 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     const h = (s.heading || 0) * Math.PI / 180;
     let vz = s.vspeed;
     if (vz == null && st.last) vz = (z - st.last.z) / Math.max(s.t - st.last.t, 0.05);
-    const cur = { t: s.t, x, y, z, agl: z - ground, vx: spd * Math.sin(h), vy: spd * Math.cos(h), vz: vz || 0, heading: s.heading || 0, lq: s.lq, raw: s };
+    const cur = { t: s.t, x, y, z, agl: z - ground, vx: spd * Math.sin(h), vy: spd * Math.cos(h), vz: vz || 0, heading: s.heading || 0,
+      speed: spd, lq: s.lq, raw: s };
+    st.omega = turnRate(st.last, cur);                    // the turn between the last two fixes, followed until the next
     st.prev = st.last; st.last = cur;
-    if (newest) { st.lastAt = performance.now(); st.estAt = 0; mk.estimated = false; }
+    if (newest) {
+      st.lastAt = performance.now(); st.estAt = 0; mk.estimated = false;
+      // glide from where the drone is drawn to the new fix, instead of jumping there
+      const sh = st.shown, far = !sh || Math.hypot(sh.x - x, sh.y - y, sh.z - z) > NO_GLIDE_M;
+      st.glide = far ? null : { dx: sh.x - x, dy: sh.y - y, dz: sh.z - z, at: st.lastAt };
+    } else st.glide = null;
     if (cur.agl < 3 && spd < 1) st.seenGround = true;      // every sample: a batch may hold the takeoff
     else if (st.takeoffT == null && st.seenGround && cur.agl > 5 && spd > 2) st.takeoffT = s.t;   // seconds into the link
     if (newest) {
@@ -465,12 +484,13 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     }
     // drone + trail
     MK.setVisible(true);
-    placeMarker(x, y, z, cur.vx, cur.vy, cur.vz);
+    if (st.glide) show(st.lastAt); else { placeMarker(x, y, z, cur.vx, cur.vy, cur.vz); st.shown = { x, y, z }; }
     const col = new THREE.Color(s.lq == null ? 0x22d3ee : s.lq >= 80 ? 0x2ecc71 : s.lq >= 60 ? 0xffb000 : 0xff3b30);
     mk.color = col; mk.css = '#' + col.getHexString();
     const i = st.trail.length % MAXP;
     st.trail.push(1);
-    tGeo.attributes.position.setXYZ(i, drone.position.x, drone.position.y, drone.position.z);
+    const tp = toWorld(x, y, z, _tw);                     // the trail goes through the real fixes
+    tGeo.attributes.position.setXYZ(i, tp.x, tp.y, tp.z);
     tGeo.attributes.color.setXYZ(i, col.r, col.g, col.b);
     tGeo.attributes.position.needsUpdate = tGeo.attributes.color.needsUpdate = true;
     tGeo.setDrawRange(0, Math.min(st.trail.length, MAXP));
@@ -478,9 +498,9 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     const L = W.cfg.lookahead, a = toWorld(x, y, z), b = toWorld(x + cur.vx * L, y + cur.vy * L, z + cur.vz * L);
     pred.geometry.setFromPoints([a, b]); pred.computeLineDistances(); pred.visible = spd > 1.5;
     if (!newest) return;
-    if ($('liveFollow').checked) controls.target.lerp(drone.position, 0.5);
     S.requestRender?.(400);
     const r = W.update(cur);
+    field?.warning(r);
     pred.material.color.set(r.level === 'ok' ? 0xffffff : r.level === 'caution' ? 0xffb000 : 0xff3b30);
     values(cur, s);
   }
@@ -488,22 +508,35 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
   // ------------------------------------------------------------ between two GPS positions: estimate the path
   // Radios send GPS from several times a second down to once every ~3 s. Between two positions the drone keeps
   // moving on its last speed, heading and climb, drawn faded ("estimated"), and the warnings look ahead from there.
-  // It stops estimating after twice the usual GPS interval (at least 3 s) and holds; at the next fix it snaps back.
+  // It follows the turn the last two fixes show (glide.js), stops after twice the usual GPS interval (at least 3 s)
+  // and holds; a new fix is reached by a short glide. Called every drawn frame (smooth) and every 100 ms (warnings
+  // and sounds go on while the page is hidden).
+  function show(now) {
+    const c = st.last;
+    const dt = Math.max(0, (now - st.lastAt) / 1000), t = Math.min(dt, Math.max(3, 2 * (st.gpsEvery || 1)));
+    const p = predict(c, t, st.omega || 0), gl = st.glide, k = gl ? glideLeft(now - gl.at) : 0;
+    if (gl && k === 0) st.glide = null;
+    const x = p.x + (gl ? gl.dx * k : 0), y = p.y + (gl ? gl.dy * k : 0), g = demHeight(x, y);
+    const z = Math.max(g + 0.5, p.z + (gl ? gl.dz * k : 0));
+    const hr = p.heading * Math.PI / 180, vx = c.speed * Math.sin(hr), vy = c.speed * Math.cos(hr);
+    placeMarker(x, y, z, vx, vy, c.vz);
+    st.shown = { x, y, z };
+    return { x, y, z, g, vx, vy, dt };
+  }
   function estimate(now) {
     const c = st.last;
     if (!st.on || !c || st.lost || !st.lastAt) return;
-    const dt = (now - st.lastAt) / 1000;
-    if (dt < 0.25) return;                                  // the real position is fresh
-    const t = Math.min(dt, Math.max(3, 2 * (st.gpsEvery || 1)));
-    const x = c.x + c.vx * t, y = c.y + c.vy * t, g = demHeight(x, y), z = Math.max(g + 0.5, c.z + c.vz * t);
-    placeMarker(x, y, z, c.vx, c.vy, c.vz);
+    if ((now - st.lastAt) < 250 && !st.glide) return;        // the real position is fresh and reached
+    const { x, y, z, g, vx, vy, dt } = show(now);
+    S.requestRender?.(200);
+    if (dt < 0.25) return;                                  // gliding to a fresh fix: not an estimate yet
     mk.estimated = true;
     const L = W.cfg.lookahead;
-    pred.geometry.setFromPoints([toWorld(x, y, z), toWorld(x + c.vx * L, y + c.vy * L, z + c.vz * L)]); pred.computeLineDistances();
-    S.requestRender?.(200);
+    pred.geometry.setFromPoints([toWorld(x, y, z), toWorld(x + vx * L, y + vy * L, z + c.vz * L)]); pred.computeLineDistances();
     if (now - (st.estAt || 0) < 250) return;                // warnings 4 times a second from the estimate
     st.estAt = now;
     const r = W.update({ ...c, x, y, z, agl: z - g });
+    field?.warning(r);
     pred.material.color.set(r.level === 'ok' ? 0xffffff : r.level === 'caution' ? 0xffb000 : 0xff3b30);
   }
 
@@ -549,6 +582,8 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
       : st.calib != null ? `GPS altitude corrected by ${st.calib >= 0 ? '+' : ''}${st.calib.toFixed(1)} m (measured on the ground)`
         : 'GPS altitude uncorrected (connect while the drone is on the ground to calibrate)';
     summaries();
+    field?.values({ dist: d, agl: c.agl, speed: s.speed_kmh || 0, climb: c.vz, time: $('lvTime').textContent,
+      lq: s.lq, rssi: s.rssi1, power: s.tx_power });
   }
   function status(j) {
     const every = j.gps_every || 0, fresh = j.gps_age != null && j.gps_age < Math.max(1.5, 1.5 * every);
@@ -588,6 +623,15 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     }
     $('liveHint').innerHTML = hint;
     $('liveHint').classList.toggle('hidden', !hint);
+    // the measured set: the radio's link statistics, every poll (the predicted set comes with each GPS position)
+    const lm = st.lost ? LW.silent(j.frame_age ?? 0) : LW.update(j.frame_age != null && j.frame_age < 2.5 ? L : null, performance.now() / 1000);
+    if (lm.level === 'fading' && st.measured !== 'fading' && performance.now() - (st.fadeCue || 0) > 20000
+      && W.cfg.mode !== 'off' && !W.cfg.muted.includes('weak')) { st.fadeCue = performance.now(); W.play('weak'); }
+    st.measured = lm.level;
+    field?.measured(lm);
+    field?.status({ frameAge: j.frame_age, lost: st.lost, sats: L.sats, gpsAge: j.gps_age, gpsEvery: j.gps_every,
+      points: j.gps_count, csv: j.csv, recording: !st.follow && $('liveSave').checked, follow: st.follow, screens: j.screens });
+    if (st.t0) field?.clock($('lvTime').textContent);           // the flight time runs between two GPS positions too
     if (j.status === 'live' && j.frames && L.lq != null && !st.lost) {   // link values come more often than GPS
       D.link(L.lq); linkTxt(`link · LQ ${Math.round(L.lq)} %${st.last ? '' : ' · no GPS'}`);
     } else if (j.status === 'live' && serial && waited && !j.frames) linkTxt('no data from the radio');
@@ -653,6 +697,11 @@ export function initLive({ S, scene3, camera, controls, toWorld, demHeight, sign
     simTick, simStop: () => { if (!st.on) W.stop(); },
     tick(now) {
       W.tick(now);
+      estimate(now);                                       // every drawn frame: the drone moves smoothly
+      // keep the drone in view: the camera's aim eases toward it every frame (it used to jump half way at each GPS
+      // position, which made the whole picture judder with a fix every 1-3 s)
+      const dt = Math.min(0.1, (now - (st.followT || now)) / 1000); st.followT = now;
+      if (st.on && st.last && $('liveFollow').checked && dt > 0) controls.target.lerp(drone.position, 1 - Math.exp(-dt * 2.5));
       if (ghostMark.visible) {
         ghostMark.update(null);
         const ppu = pxPerUnit(camera, document.getElementById('view'), camera.position.distanceTo(pLinkTxt.position));

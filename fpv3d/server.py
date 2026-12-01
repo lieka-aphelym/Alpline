@@ -10,6 +10,7 @@ POST /api/build                 build a scene in the background  body: {"name": 
 POST /api/client-error          a page's error, added to logs/errors.txt  body: {"page", "message", "stack"}
 POST /api/simtrack              save a simulator training flight as a track  body: {"scene", "name", "csv"}
 GET  /api/live/ports | /api/live/state?since=N&screen=<page id>   live telemetry (radio USB serial), any number of screens
+GET  /api/devices               USB devices now: Betaflight drones (blackbox fill), radios, busy ports (field page)
 POST /api/live/start {scene, source: serial|replay, port | track, speed, replace?} (409 while a link runs) · /api/live/stop {save}
 POST /api/blackbox {scene?}     download the blackbox from a Betaflight drone on USB, add its flights (background job)
 POST /api/delete                delete a location (moved to deleted/)  body: {"name"}
@@ -72,6 +73,36 @@ from .brand import APP_NAME, BY
 
 UA = {"User-Agent": "fpv3d/0.1 (local FPV planning tool)"}
 JOBS: dict = {}
+_USB = dict(watcher=None, at=0.0, lock=threading.Lock())
+
+
+def usb_devices() -> list:
+    """What is plugged in by USB now (the field page's "Drone USB" block): Betaflight drones with their blackbox fill,
+    radios, and ports another program holds (the live link's radio). Same detection as the launcher's drone page.
+    Asked at most every 3 s; never while a blackbox download uses the drone."""
+    with _USB["lock"]:
+        w = _USB["watcher"]
+        if time.time() - _USB["at"] >= 3:
+            _USB["at"] = time.time()
+            try:
+                import serial
+                from serial.tools import list_ports
+
+                from .blackbox import probe
+                from .devices import Watcher
+            except ImportError:
+                return []
+            if w is None:
+                def can_open(dev):
+                    serial.Serial(dev, 115200, timeout=0.05).close()
+                    return True
+                w = _USB["watcher"] = Watcher(can_open, probe)
+            busy = any(j.get("kind") == "blackbox" and j.get("status") == "running" for j in JOBS.values())
+            try:
+                w.update([(p.device, p.hwid or "", p.description or "") for p in list_ports.comports()], paused=busy)
+            except Exception:                               # noqa: BLE001 - no ports today is an answer too
+                pass
+        return list(w.known.values()) if w else []
 
 
 def _fetch_json(url: str, timeout=10):
@@ -535,6 +566,8 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
                         return self._json(dict(ports=list_ports()))
                     except RuntimeError as ex:
                         return self._json(dict(ports=[], error=str(ex)))
+                if u.path == "/api/devices":
+                    return self._json(dict(devices=usb_devices()))
                 m = re.match(r"^/api/jobs/([\w-]+)$", u.path)
                 if m:
                     job = JOBS.get(m.group(1))

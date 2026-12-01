@@ -4,8 +4,9 @@ import { esc } from '../core/esc.js';
 import { askPacks } from '../battery/battery.js';
 
 export function initBlackbox({ S, $, onAdded }) {
-  const btn = $('bbGet'), box = $('bbLog');
+  const btn = $('bbGet');
   if (!btn) return;
+  let box = $('bbLog');
   const show = (lines, status) => {
     box.classList.remove('hidden');
     box.innerHTML = lines.filter((l) => !l.startsWith('ADDED ') && !l.startsWith('BATTERY ')).map((l) => {
@@ -15,6 +16,7 @@ export function initBlackbox({ S, $, onAdded }) {
     box.scrollTop = box.scrollHeight;
   };
   btn.onclick = async () => {
+    box = S.field?.bbBox() || $('bbLog');         // the field page shows it large; the Flights tab otherwise
     btn.disabled = true; window.alpBusy?.(true);
     show(['starting…'], 'running');
     try {
