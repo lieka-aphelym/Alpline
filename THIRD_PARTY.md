@@ -65,5 +65,5 @@ The same mosaic is the satellite layer of the map page and the launcher's map ou
 
 Place search outside Switzerland (only when switched on, on the map page): [Photon](https://photon.komoot.io) by
 Komoot, on © OpenStreetMap data (ODbL).
-Drone zones: Federal Office of Civil Aviation (FOCA / BAZL). Buildings: © OpenStreetMap contributors (ODbL).
+Drone zones: Federal Office of Civil Aviation (FOCA / BAZL). Buildings, and the roads and paths on the flat maps: © OpenStreetMap contributors (ODbL).
 None of this data is in the repository: Alpline downloads it to your computer when you build a location.

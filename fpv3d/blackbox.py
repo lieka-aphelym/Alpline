@@ -373,8 +373,8 @@ def run(port=None, file=None, location=None, scenes=None, timeout=60, skip=()):
                 d = drones[0]
                 port = d["port"]
                 used = d.get("flash_used")
-                log(f"found {d['board']} · {d['firmware']} on {port}"
-                    + (f" · blackbox {used / 1e6:.1f} of {d['flash_total'] / 1e6:.0f} MB used" if used is not None else ""))
+                log(f"found {d['board']}, {d['firmware']} on {port}"
+                    + (f", blackbox {used / 1e6:.1f} of {d['flash_total'] / 1e6:.0f} MB used" if used is not None else ""))
                 if used == 0:
                     raise SystemExit("The blackbox is empty: nothing to download.")
         if not root:
@@ -470,7 +470,7 @@ def run(port=None, file=None, location=None, scenes=None, timeout=60, skip=()):
             _remember(seen, seen_file, fp, out.stem)
             log(f"flight {x['index']}: {mins:.1f} min → added to {loc['name']} ({out.stem})")
             log(f"ADDED {loc['name']} {out.stem}")
-    log(f"done: {added} flight(s) added" + ("" if file else " · you can unplug the drone now"))
+    log(f"done: {added} flight(s) added" + ("" if file else ": you can unplug the drone now"))
     return added
 
 

@@ -109,7 +109,7 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
       const act = climb <= 60 ? `climb ${climb}` : rel != null ? turnOf(rel) : 'turn back';
       r = { level: 'blind', climb, clock: rel != null ? clockOf(rel) : null, action: cap(act),
         text: `No line of sight, ${act}`, short: cap(act),
-        detail: `${Math.round(now.below)} m below the line of sight` + (climb > 60 ? ' · too high to climb' : '') };
+        detail: `${Math.round(now.below)} m below the line of sight` + (climb > 60 ? ', too high to climb' : '') };
     } else if (speed > 1.5 || Math.abs(s.vz) > 1) {
       const p = pathCheck(s, s.vx, s.vy, s.vz, L);
       if (p.first != null) {
@@ -120,7 +120,7 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
         const now_ = urgent ? ' now' : '';
         r = { level: urgent ? 'urgent' : 'caution', tShadow: p.first, climb, clock: rel != null ? clockOf(rel) : null, action: cap(act),
           text: `Blind zone ${urgent ? 'close' : 'ahead'}, ${act}${now_}`, short: cap(act) + now_,
-          detail: `in ${p.first.toFixed(1)} s · needs +${Math.round(p.need)} m` };
+          detail: `in ${p.first.toFixed(1)} s, needs +${Math.round(p.need)} m` };
       }
     }
     if (s.lq != null && s.lq < 70 && RANK[r.level] < RANK.caution) {
@@ -129,7 +129,7 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
     }
     // calm: a predicted shadow while the real link is good is for the screen, not for the ears
     if (cfg.calm && r.level !== 'ok' && !r.detail?.startsWith('link') && linkGood()) {
-      r.quiet = true; r.detail = `${r.detail} · real link good (LQ ${Math.round(lq)} %)`;
+      r.quiet = true; r.detail = `${r.detail}, real link good (LQ ${Math.round(lq)} %)`;
     }
     return r;
   }
@@ -239,7 +239,7 @@ export function createWarner({ S, demHeight, el, ceil: ceilFn = null }) {
     el.box.dataset.size = cfg.screen;
     el.box.classList.toggle('hidden', !active || cfg.screen === 'off' || (cfg.screen === 'compact' && r.level === 'ok'));
     el.box.style.background = r.quiet ? COLORS.outside : COLORS[r.level] || COLORS.ok;
-    el.title.textContent = r.quiet ? 'PREDICTED SHADOW · LINK GOOD' : r.level === 'urgent' && r.detail?.startsWith('link') ? 'SIGNAL VERY WEAK'
+    el.title.textContent = r.quiet ? 'PREDICTED SHADOW, LINK GOOD' : r.level === 'urgent' && r.detail?.startsWith('link') ? 'SIGNAL VERY WEAK'
       : { ok: 'Line of sight OK', link: 'SIGNAL WEAK', outside: 'OUTSIDE THE MAP', caution: 'BLIND ZONE AHEAD', urgent: 'BLIND ZONE CLOSE', blind: 'NO LINE OF SIGHT', lost: 'SIGNAL LOST' }[r.level];
     el.text.textContent = r.level === 'ok' ? r.detail : r.action || r.text;
     el.detail.textContent = r.level === 'ok' ? '' : r.detail || '';

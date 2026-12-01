@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import shutil
 import sys
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -30,6 +31,7 @@ from rasterio.warp import Resampling, reproject
 from . import progress, sources
 from .geo import Grid
 
+_INVENTORY: dict = {}   # cache folder -> (folder signature, inventory as JSON): see TileCache.inventory
 TILE = 1000  # cache tiles are 1 x 1 km on the kilometre grid of the source's coordinate system (LV95 for swisstopo)
 
 # The Swiss grid, spelled out, for warping data that comes in another system (the worldwide sources) onto it.
@@ -251,8 +253,44 @@ class TileCache:
         return out
 
     # ------------------------------------------------------------ inventory (for the map page)
+    def _inventory_sig(self) -> tuple:
+        """The folders inventory() lists, with their modification times. A folder's time changes whenever a file
+        is added, removed or renamed in it (the cache writes through a temporary name), so an unchanged signature
+        means an unchanged inventory, found with a few dozen stats instead of listing thousands of files."""
+        dirs = []
+        lod = self.base / "lod"
+        if lod.exists():
+            dirs.append(lod)
+            for kd in lod.iterdir():
+                if kd.is_dir():
+                    dirs.append(kd)
+                    dirs += [rd for rd in kd.iterdir() if rd.is_dir()]
+        dirs += [f for f in self._raw_dirs().values() if f.exists()]
+        out = []
+        for d in dirs:
+            try:
+                out.append((str(d), d.stat().st_mtime_ns))
+            except OSError:
+                pass
+        return tuple(out)
+
     def inventory(self) -> dict:
-        """{"lod": {kind: {res: [key, ...]}}, "raw": {kind: [key, ...]}} with key = "E-N" (km)."""
+        """{"lod": {kind: {res: [key, ...]}}, "raw": {kind: [key, ...]}} with key = "E-N" (km). Kept in memory while
+        the cache folders are unchanged: the map page asks for it often, and on a Raspberry Pi's SD card a full
+        listing is slow."""
+        sig = self._inventory_sig()
+        hit = _INVENTORY.get(str(self.base))
+        # Listed again after a minute anyway: some disks (FAT, exFAT keys) do not update a folder's time. And never
+        # trusted while a folder changed in the last two seconds: Windows dates them in ticks of about 15 ms, so two
+        # changes close together can leave the same time.
+        settled = not sig or time.time_ns() - max(t for _, t in sig) > 2_000_000_000
+        if hit and settled and hit[0] == sig and time.monotonic() - hit[2] < 60:
+            return json.loads(hit[1])                   # a copy: callers may change what they get
+        inv = self._inventory()
+        _INVENTORY[str(self.base)] = (sig, json.dumps(inv), time.monotonic())
+        return inv
+
+    def _inventory(self) -> dict:
         inv = {"lod": {}, "raw": {}}
         lod = self.base / "lod"
         if lod.exists():

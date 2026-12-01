@@ -64,9 +64,9 @@ export function initVideo(app) {
   // ---------------------------------------------------------------- UI
   function status() {
     const tl = logTime(), dur = app.duration();
-    const where = !st.loaded ? '' : tl < 0 ? ' · before log start' : dur && tl > dur ? ' · after log end' : '';
+    const where = !st.loaded ? '' : tl < 0 ? ', before log start' : dur && tl > dur ? ', after log end' : '';
     $('vSync').textContent = st.loaded
-      ? `log = video ${st.offset >= 0 ? '+' : '−'} ${Math.abs(st.offset).toFixed(2)} s${st.rate !== 1 ? ` · rate ${st.rate.toFixed(4)}` : ''} · ${st.points.length} sync pt${st.points.length === 1 ? '' : 's'}`
+      ? `log = video ${st.offset >= 0 ? '+' : '−'} ${Math.abs(st.offset).toFixed(2)} s${st.rate !== 1 ? `, rate ${st.rate.toFixed(4)}` : ''}, ${st.points.length} sync pt${st.points.length === 1 ? '' : 's'}`
       : 'No video loaded';
     $('vTimes').textContent = st.loaded ? `video ${fmt(video.currentTime)} → log ${fmt(tl)}${where}` : '';
     $('vLink').textContent = st.linked ? '[linked]' : '[unlinked]';

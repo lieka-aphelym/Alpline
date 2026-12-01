@@ -2,6 +2,7 @@
 Starts the real request handler on a free local port with an empty scenes folder."""
 import http.client
 import json
+import os
 import socketserver
 import sys
 import tempfile
@@ -244,6 +245,66 @@ def test_https_certificate():
     assert tlscert.CA_CRT.read_bytes() == ca1
 
 
+def test_phone_certificate_only_vouches_for_this_network():
+    """The CA a phone installs must not be able to pass for any other site, even if its key were stolen: the phone
+    accepts our server certificate, and refuses one for a public name or a public address signed by the same key."""
+    from fpv3d import tlscert
+    if not tlscert.available():
+        print("        (skipped: the cryptography package is not installed)")
+        return
+    import datetime as dt
+    import ipaddress
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.x509 import verification as xv
+    d = _TMP / "tls_limited"
+    tlscert.DIR = d
+    tlscert.CA_CRT, tlscert.CA_KEY = d / "alpline-ca.crt", d / "ca.key"
+    tlscert.SRV_CRT, tlscert.SRV_KEY, tlscert.SRV_META = d / "server.crt", d / "server.key", d / "server.json"
+    crt, _ = tlscert.ensure(["192.168.1.20", "100.101.102.103"])          # the second: a VPN address, not local
+    assert tlscert.limited()
+    ca = x509.load_pem_x509_certificate(tlscert.CA_CRT.read_bytes())
+    leaf = x509.load_pem_x509_certificate(Path(crt).read_bytes())
+    san = leaf.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    assert "100.101.102.103" not in [str(i) for i in san.get_values_for_type(x509.IPAddress)]
+    store = xv.Store([ca])
+    now = dt.datetime.now(dt.timezone.utc)
+
+    def check(name):
+        return xv.PolicyBuilder().store(store).time(now).build_server_verifier(name).verify(leaf_of(name), [])
+
+    ca_key = tlscert._load_key(tlscert.CA_KEY)
+
+    def leaf_of(name):
+        if name == ours:
+            return leaf
+        alt = (x509.IPAddress(ipaddress.ip_address(name.value)) if isinstance(name, xv.IPAddress)
+               else x509.DNSName(name.value))
+        k = tlscert._key()
+        return (x509.CertificateBuilder().subject_name(x509.Name([])).issuer_name(ca.subject).public_key(k.public_key())
+                .serial_number(x509.random_serial_number()).not_valid_before(now - dt.timedelta(days=1))
+                .not_valid_after(now + dt.timedelta(days=30))
+                .add_extension(x509.SubjectAlternativeName([alt]), critical=True)
+                .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+                .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+                .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
+                .sign(ca_key, hashes.SHA256()))
+
+    ours = xv.IPAddress(ipaddress.ip_address("192.168.1.20"))
+    check(ours)                                                              # our own page: trusted
+    for bad in (xv.DNSName("bank.example.com"), xv.IPAddress(ipaddress.ip_address("8.8.8.8"))):
+        try:
+            check(bad)
+        except xv.VerificationError:
+            continue
+        raise AssertionError(f"the phone certificate vouched for {bad.value}")
+    if os.name != "nt":
+        assert (tlscert.CA_KEY.stat().st_mode & 0o777) == 0o600
+    old = tlscert.CA_CRT.read_bytes()
+    tlscert.renew(["192.168.1.20"])
+    assert tlscert.CA_CRT.read_bytes() != old and tlscert.limited()
+
+
 def test_place_search_worldwide():
     """The map page's search: a typed position is used as it is; Swiss places come from swisstopo; a foreign name
     (swisstopo answers those with far-fetched Swiss ones) comes from the worldwide search, which is only asked when
@@ -410,3 +471,71 @@ def test_jobs_register_under_one_lock_and_old_ones_go():
         assert len(server.JOBS) <= 22
     finally:
         server.JOBS.clear(); server.JOBS.update(old)
+
+
+def test_roads_for_a_scene_built_before_them():
+    """A scene without roads.json gets it on the first ask, once; when OpenStreetMap cannot be reached (the field), the
+    map gets an empty list at once and the download is not tried again for half an hour. No network: faked."""
+    from fpv3d import roads
+    sd = _TMP / "scenes" / "old_place"
+    sd.mkdir(parents=True, exist_ok=True)
+    grid = dict(min_e=2560000.0, min_n=1180000.0, max_e=2562000.0, max_n=1182000.0, res=10.0, rows=200, cols=200, crs="EPSG:2056")
+    (sd / "scene.json").write_text(json.dumps(dict(name="old_place", grid=grid)))
+    calls, real = [], roads.build_roads
+    try:
+        def offline(*a, **k):
+            calls.append(1)
+            raise OSError("no network")
+        roads.build_roads = offline
+        st, j = jreq("GET", "/api/roads?scene=old_place")
+        assert st == 200 and j["items"] == [] and "no network" in j["error"], j
+        jreq("GET", "/api/roads?scene=old_place")
+        assert len(calls) == 1, "not tried again at once"
+        server._ROADS_FAILED.clear()
+        roads.build_roads = lambda *a, **k: (calls.append(1), [dict(k="path", p=[[0, 0], [10, 5]])])[1]
+        st, j = jreq("GET", "/api/roads?scene=old_place")
+        assert st == 200 and j["items"][0]["k"] == "path" and (sd / "roads.json").exists(), j
+        jreq("GET", "/api/roads?scene=old_place")
+        assert len(calls) == 2, "kept in the scene: not fetched again"
+        assert jreq("GET", "/api/roads?scene=../x")[0] == 404
+    finally:
+        roads.build_roads = real
+        server._ROADS_FAILED.clear()
+
+
+def test_one_connection_serves_many_files_and_unchanged_files_are_not_sent_again():
+    """HTTP/1.1: the viewer's ~50 scripts come over one kept-open connection; a file the browser already has is
+    answered "304 not modified" without its data; answers of /api/ are never kept by the browser."""
+    c = http.client.HTTPConnection("127.0.0.1", _server(), timeout=10)
+    c.request("GET", "/viewer/index.html")
+    r = c.getresponse(); body = r.read()
+    assert r.status == 200 and body and r.getheader("Cache-Control") == "no-cache"
+    last = r.getheader("Last-Modified")
+    c.request("GET", "/viewer/index.html", headers={"If-Modified-Since": last})   # same connection
+    r = c.getresponse(); r.read()
+    assert r.status == 304
+    c.request("GET", "/api/state")
+    r = c.getresponse(); json.loads(r.read())
+    assert r.status == 200 and r.getheader("Cache-Control") == "no-store"
+    c.request("POST", "/api/client-error", body=b"{}", headers={"Content-Type": "text/plain"})  # refused before reading
+    r = c.getresponse(); r.read()
+    assert r.status == 415 and r.getheader("Connection", "").lower() == "close"
+    c.close()
+
+
+def test_cache_inventory_follows_new_tiles():
+    """The tile inventory is kept in memory, but a tile added or removed shows at once."""
+    from fpv3d.tilecache import TileCache
+    root = _TMP / "inv_cache"
+    tc = TileCache(root)
+    d = tc.lod_dir("dtm", 2.0)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "2600-1200.npy").write_bytes(b"x")
+
+    def keys():
+        return [k for v in tc.inventory()["lod"]["dtm"].values() for k in v]
+    assert keys() == ["2600-1200"]
+    (d / "2601-1200.npy").write_bytes(b"x")
+    assert keys() == ["2600-1200", "2601-1200"]
+    (d / "2600-1200.npy").unlink()
+    assert keys() == ["2601-1200"]

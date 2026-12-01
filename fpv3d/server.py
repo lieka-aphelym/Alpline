@@ -13,12 +13,13 @@ GET  /api/live/ports | /api/live/state?since=N&screen=<page id>   live telemetry
 GET  /api/devices               USB devices now: Betaflight drones (blackbox fill), radios, busy ports (field page)
 POST /api/live/start {scene, source: serial|replay, port | track, speed, replace?} (409 while a link runs) · /api/live/stop {save}
 POST /api/blackbox {scene?}     download the blackbox from a Betaflight drone on USB, add its flights (background job)
-POST /api/delete                delete a location (moved to deleted/)  body: {"name"}
+POST /api/delete                delete a location (moved to deleted/)  body: {"name"}, or one flight: {"scene", "flight"}
 POST /api/restore               restore it  body: {"folder"}
 POST /api/rename                rename a location or a log  body: {"kind": "location"|"log", "scene", "old", "new", "title"}
 GET  /api/terrain?scene=&which=surface|dtm&step=&c0=&r0=&cols=&rows=   terrain window (float32)
 GET  /api/ortho?scene=&x0=&y0=&x1=&y1=&px=   sharp aerial photo crop (jpeg)
 GET  /api/preview?scene=&px=480  small copy of the whole aerial photo, for the loading screen (jpeg)
+GET  /api/roads?scene=           roads and paths for the flat maps (OpenStreetMap, fetched once and kept in the scene)
 GET  /api/jobs/<id>?since=N     progress of a background build (log lines + progress events from N)
 POST /api/jobs/<id>/cancel      stop a running build
 POST /api/zones {scene}         download the current drone no-fly zones for one scene
@@ -73,6 +74,39 @@ from .brand import APP_NAME, BY
 
 UA = {"User-Agent": "fpv3d/0.1 (local FPV planning tool)"}
 JOBS: dict = {}
+def inside(base: Path, rel: str):
+    """base / rel when it stays inside base, else None. A path from a request is never trusted: "..", an absolute
+    path ("C:/...", "/etc/...") or a link out of the folder all end outside it (audit of 30 Nov 2026, S1)."""
+    try:
+        root = Path(base).resolve()
+        p = (root / str(rel)).resolve()
+    except (OSError, ValueError):
+        return None
+    return p if p == root or p.is_relative_to(root) else None
+
+
+_ROADS_LOCKS: dict = {}                     # scene folder -> its lock: a place that waits does not hold up the others
+_ROADS_FAILED: dict = {}                    # scene folder -> when OpenStreetMap last failed for it
+
+
+def scene_roads(sd: Path, cache_dir: Path) -> dict:
+    """The scene's roads.json; a scene built before roads existed gets it now, once (OpenStreetMap), so the flat maps
+    show roads without a rebuild. Unreachable: an empty list and the reason, asked again half an hour later."""
+    from . import roads
+    from .geo import Grid
+    f = sd / "roads.json"
+    with _ROADS_LOCKS.setdefault(str(sd), threading.Lock()):   # two pages opening the same scene: one download
+        if not f.exists():
+            if time.time() - _ROADS_FAILED.get(str(sd), 0) < 1800:   # offline in the field: do not wait each time
+                return dict(items=[], error="OpenStreetMap was unreachable a moment ago")
+            meta = json.loads((sd / "scene.json").read_text(encoding="utf-8"))
+            got = roads.write_scene_roads(sd, Grid.from_dict(meta["grid"]), cache_dir)
+            if not f.exists():
+                _ROADS_FAILED[str(sd)] = time.time()
+                return dict(items=[], error=got.get("error", "no roads"))
+    return json.loads(f.read_text(encoding="utf-8"))
+
+
 _USB = dict(watcher=None, at=0.0, lock=threading.Lock())
 
 
@@ -341,18 +375,31 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
                           ".js": "text/javascript", ".json": "application/json",
                           ".f32": "application/octet-stream", ".webmanifest": "application/manifest+json"}
 
+        # HTTP/1.1: a page's 50 scripts and the live flight's readings reuse one connection instead of opening one
+        # each (every answer says its length). A connection left idle for a minute is closed.
+        protocol_version = "HTTP/1.1"
+        timeout = 60
+
         def __init__(self, *a, **kw):
             super().__init__(*a, directory=str(APP), **kw)       # the pages (viewer/) come with the program
 
         def translate_path(self, path):
             # /scenes/... is served from the configured scenes folder (default: ./scenes)
             clean = urllib.parse.unquote(urllib.parse.urlparse(path).path)
-            if clean.startswith("/scenes/") and ".." not in clean:
-                return str(scenes_dir / clean[len("/scenes/"):])
+            if clean.startswith("/scenes/"):
+                p = inside(scenes_dir, clean[len("/scenes/"):])
+                # outside the scenes folder (an absolute path such as /scenes/C:/... or /scenes//etc/...): a name
+                # that cannot exist, so the answer is 404 and nothing else on the disk is ever read
+                return str(p) if p else str(scenes_dir / "__outside_the_scenes_folder__")
             return super().translate_path(path)
 
         def end_headers(self):
-            self.send_header("Cache-Control", "no-store, must-revalidate")   # always serve fresh files
+            # Pages and scene files: the browser may keep them but asks each time whether they changed, and gets
+            # "304 not modified" without the data when they did not. Answers of /api/ are never kept.
+            static = self.command in ("GET", "HEAD") and self._static_ok(urllib.parse.urlparse(self.path).path)
+            self.send_header("Cache-Control", "no-cache" if static else "no-store")
+            if self.close_connection:
+                self.send_header("Connection", "close")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")            # the PIN link never leaks to other sites
             self.send_header("Content-Security-Policy", csp())            # only our own scripts run, never inside a frame
@@ -426,11 +473,31 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
             return json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")   # size checked in do_POST
 
         # ---------------------------------------------------------------- GET
+        def _tls(self) -> bool:
+            return bool(SHARE["https_port"]) and self.server.server_address[1] == SHARE["https_port"]
+
+        def _to_https(self, u) -> bool:
+            """Another device on plain http while the secure page runs: send it there, so the PIN and its cookie
+            never cross the Wi-Fi in clear again. A page can't post across to another port, so a POST is refused
+            with words instead. The address is one of this computer's, never the Host the request named."""
+            if self.command != "GET":
+                return self._refuse(403, f"Use the secure page of {APP_NAME} (https, port {SHARE['https_port']}).")
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+            ips = lan_addresses()
+            host = host if host in ips else (ips[0] if ips else "127.0.0.1")
+            self.send_response(308)
+            self.send_header("Location", f"https://{host}:{SHARE['https_port']}{self.path}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return True
+
         def _gate(self, u) -> bool:
             """Other devices (the phone) need the PIN shown in the launcher, once: it comes in the QR link as ?k=,
             or typed on the page below, and is then kept in a cookie for a year. True = request answered here."""
             if self._local() or u.path in ("/api/ca.crt", "/favicon.ico", "/viewer/manifest.webmanifest") or u.path.startswith("/viewer/brand/"):
                 return False
+            if SHARE["https_port"] and not self._tls():
+                return self._to_https(u)
             pin = SHARE["pin"]
             cookies = dict(c.strip().split("=", 1) for c in (self.headers.get("Cookie") or "").split(";") if "=" in c)
             if pin and hmac.compare_digest(cookies.get("alp_pin", ""), pin_cookie(pin)):
@@ -445,8 +512,9 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
                 self.send_response(302)
                 # the cookie holds a token made from the PIN, not the PIN; page scripts can't read it (HttpOnly)
                 self.send_header("Set-Cookie", f"alp_pin={pin_cookie(pin)}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly"
-                                 + ("; Secure" if SHARE["https_port"] and self.server.server_address[1] == SHARE["https_port"] else ""))
+                                 + ("; Secure" if self._tls() else ""))
                 self.send_header("Location", u.path + (f"?{rest}" if rest else ""))
+                self.send_header("Content-Length", "0")
                 self.end_headers()
                 return True
             wrong = bool(q.get("k"))
@@ -486,7 +554,9 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
                     if not SHARE["on"]:
                         return self._json(dict(shared=False, urls=[]))
                     scheme, p = ("https", SHARE["https_port"]) if SHARE["https_port"] else ("http", SHARE["port"])
+                    from .tlscert import limited
                     return self._json(dict(shared=True, https=bool(SHARE["https_port"]), pin=SHARE["pin"] if self._local() else None,
+                                           ca_limited=bool(SHARE["https_port"]) and limited(),
                                            urls=[f"{scheme}://{ip}:{p}/viewer/" for ip in lan_addresses()],
                                            phones=list(PHONE_LOG) if self._local() else []))
                 if u.path == "/api/ca.crt":      # the private CA to install once on the phone (public, no PIN)
@@ -532,6 +602,12 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
                     return self._json(place_height(cache, lat, lon))
                 if u.path == "/api/search":
                     return self._json(place_search(q.get("q", ""), world=q.get("world") == "1"))
+                if u.path == "/api/roads":
+                    scene = q.get("scene", "")
+                    sd = scenes_dir / scene
+                    if not re.match(r"^[\w-]+$", scene) or not (sd / "scene.json").exists():
+                        return self._json(dict(error="unknown scene"), 404)
+                    return self._json(scene_roads(sd, cache_dir))
                 if u.path in ("/api/terrain", "/api/ortho", "/api/preview"):
                     from . import viewdata
                     scene = q.get("scene", "")
@@ -580,8 +656,11 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
                 if u.path in ("/", "/map"):
                     self.send_response(302)
                     self.send_header("Location", "/viewer/map.html")
+                    self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
+            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                return          # the page left while its answer was on the way (a reload, another place): nobody to tell
             except Exception as ex:
                 return self._json(dict(error=str(ex)), 500)
             if u.path.startswith("/api/"):
@@ -601,18 +680,26 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
                 return False
             if not f.is_file() or st.st_size < 1024:
                 return False
+            last = self.date_time_string(int(st.st_mtime))
+            if self.headers.get("If-Modified-Since") == last:
+                self.send_response(304)
+                self.send_header("Last-Modified", last)
+                self.send_header("Vary", "Accept-Encoding")
+                self.end_headers()
+                return True
             key = (str(f), st.st_mtime_ns, st.st_size)
             data = GZ_CACHE.get(key)
             if data is None:
                 data = gzip.compress(f.read_bytes(), 5)
                 with GZ_LOCK:
                     GZ_CACHE[key] = data
-                    while sum(len(v) for v in GZ_CACHE.values()) > 150_000_000:      # keep at most ~150 MB
+                    while sum(len(v) for v in GZ_CACHE.values()) > GZ_CACHE_MAX:
                         GZ_CACHE.pop(next(iter(GZ_CACHE)))
             self.send_response(200)
             self.send_header("Content-Type", self.guess_type(str(f)))
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Last-Modified", last)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -628,6 +715,10 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
         # ---------------------------------------------------------------- POST
         def do_POST(self):
             u = urllib.parse.urlparse(self.path)
+            # A post is answered on a connection that then closes: several answers below come before the body is
+            # read, and an unread body must never be taken for the next request. Posts are rare; pages and the
+            # live flight's readings are GETs, which keep the connection.
+            self.close_connection = True
             if not self._host_ok():
                 return self._refuse(403, f"{APP_NAME} only answers requests addressed to 127.0.0.1 or localhost.")
             # other web pages can't post here: a JSON body needs a browser "preflight" that this server never
@@ -701,6 +792,8 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
             if any(j["status"] == "running" for j in JOBS.values()):
                 return self._json(dict(error="wait for the running build to finish"), 409)
             try:
+                if u.path == "/api/delete" and b.get("flight"):
+                    return self._json(dict(ok=True, **trash.delete_track(b["scene"], b["flight"], scenes_dir, log=lambda *_: None)))
                 if u.path == "/api/delete":
                     return self._json(dict(ok=True, **trash.delete_location(b["name"], scenes_dir, log=lambda *_: None)))
                 return self._json(dict(ok=True, **trash.restore_location(b["folder"], scenes_dir, log=lambda *_: None)))
@@ -716,8 +809,8 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
                 return self._json(dict(error="a flight is already live on another screen", running=True,
                                        scene=LINK.state.get("scene")), 409)
             if b.get("source") == "replay":
-                tf = scenes_dir / scene / str(b.get("track", ""))
-                if ".." in str(b.get("track", "")) or not tf.exists():
+                tf = inside(scenes_dir / scene, str(b.get("track", "")))     # a flight of this scene, nothing else
+                if tf is None or not tf.is_file():
                     return self._json(dict(error="pick a flight log to replay"), 400)
                 LINK.start(scene, "replay", replay_file=tf, speed=float(b.get("speed", 1)))
             else:
@@ -896,6 +989,16 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
             threading.Thread(target=run_build, args=(jid, args), daemon=True).start()
             return self._json(dict(job=jid))
 
+        def _post_ca_renew(self, b, u):
+            """A new phone certificate authority, limited to local addresses (see tlscert). The running https server
+            takes it at once; the phone must install the new one."""
+            from . import tlscert
+            if not SHARE["tls"]:
+                return self._json(dict(error="the secure page is not running: share on the network first"), 409)
+            cert, key = tlscert.renew(lan_addresses())
+            SHARE["tls"].load_cert_chain(cert, key)
+            return self._json(dict(ok=True, limited=tlscert.limited()))
+
         # address -> handler. Other devices (the phone) may look, fly and build; the LOCAL addresses (delete, rename)
         # only answer this computer. A new address = one method above + one line here.
         POST = {
@@ -921,12 +1024,14 @@ def make_handler(scenes_dir: Path, cache_dir: Path):
             "/api/battery/note": "_post_battery",
             "/api/battery/delete-note": "_post_battery",
             "/api/battery/delete-pack": "_post_battery",
+            "/api/ca/renew": "_post_ca_renew",
         }
 
     return Handler
 
 
-LOCAL_ONLY = ("/api/delete", "/api/restore", "/api/rename", "/api/battery/delete-pack", "/api/battery/delete-note")
+LOCAL_ONLY = ("/api/delete", "/api/restore", "/api/rename", "/api/battery/delete-pack", "/api/battery/delete-note",
+              "/api/ca/renew")
 CLIENT_ERRORS: list = []        # times of the pages' error reports in the last minute
 MAX_BODY = 20_000_000           # largest request body: a long training flight's CSV fits
 _CSP: dict = {}                 # (newest page time) -> header
@@ -952,6 +1057,7 @@ def csp() -> str:
     return _CSP[key]
 GZIP_TYPES = (".json", ".bin", ".f32", ".js", ".css", ".html", ".svg", ".geojson", ".webmanifest")   # not png/jpg: already packed
 GZ_CACHE: dict = {}             # (file, mtime, size) -> compressed bytes, for the phone
+GZ_CACHE_MAX = 40_000_000       # bytes. The phone now keeps what it has (304), so a small cache is enough, also on a Pi
 GZ_LOCK = threading.Lock()
 PIN_TRIES: dict = {}            # phone address -> (wrong PINs in a row, locked until)
 PHONE_LOG: list = []            # what other devices did lately, newest last: shown on the launcher's phone page
@@ -963,7 +1069,7 @@ def phone_event(ip: str, what: str) -> None:
     del PHONE_LOG[:-40]
 
 
-SHARE = {"on": False, "pin": None, "port": None, "https_port": None}   # set by serve(lan=True)
+SHARE = {"on": False, "pin": None, "port": None, "https_port": None, "tls": None}   # set by serve(lan=True)
 _COOKIE_KEY = secrets.token_bytes(32)                 # new at every start: old cookies stop working with the old PIN
 
 
@@ -993,6 +1099,10 @@ def serve(port: int, scenes_dir: Path, cache_dir: Path, open_path: str = "/viewe
                     cert, key = tlscert.ensure(lan_addresses())
                     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
                     ctx.load_cert_chain(cert, key)
+                    SHARE["tls"] = ctx                    # kept: renewing the certificate reloads it here
+                    if not tlscert.limited():
+                        print(f"       the phone certificate was made before {APP_NAME} limited it to local addresses: "
+                              "renew it on the phone page")
                     hs = socketserver.ThreadingTCPServer((host, port + 443), handler)
                     hs.socket = ctx.wrap_socket(hs.socket, server_side=True)
                     threading.Thread(target=hs.serve_forever, daemon=True).start()

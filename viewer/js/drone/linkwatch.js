@@ -18,7 +18,7 @@ export function createLinkWatch({ hold = 2, lostAfter = 2.5 } = {}) {
     const parts = [`LQ ${Math.round(lq)} %`, snr != null ? `SNR ${snr} dB` : null, rssi > -999 ? `${rssi} dBm` : null,
       pw != null ? `${pw} mW` : null].filter(Boolean);
     if (L.down_lq != null && L.down_lq < 70) parts.push(`telemetry LQ ${L.down_lq} %`);
-    const detail = parts.join(' · ');
+    const detail = parts.join(', ');
     if (lq < 90) lowSince ??= t; else lowSince = null;
     let r;
     if (lq < 50) r = { level: 'bad', text: 'Signal weak, turn back', detail };

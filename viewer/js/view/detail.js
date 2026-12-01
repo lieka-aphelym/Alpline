@@ -142,7 +142,7 @@ export function initDetail({ S, scene3, camera, controls, terrainVS, terrainFS, 
   let lastCheck = 0;
   return {
     enabled: true,
-    info: `${baseRes.toFixed(1)} m overview · ${g.res} m within ${Math.round(sizeM / 2)} m of the view centre`,
+    info: `${baseRes.toFixed(1)} m overview, ${g.res} m within ${Math.round(sizeM / 2)} m of the view centre`,
     /** call every frame; cheap */
     update(now) {
       if (!st.enabled || st.busy || now - lastCheck < 250 || (st.failed || 0) > 3) return;

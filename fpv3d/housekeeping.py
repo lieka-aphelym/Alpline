@@ -216,7 +216,10 @@ def backup(dest: Path, kinds=None, root: Path = DATA, progress=None) -> dict:
     files = {}
     for k in kinds:
         for f in _files(k, root):
-            files[f.relative_to(root).as_posix()] = f
+            name = f.relative_to(root).as_posix()
+            if name.startswith("cache/tls/"):      # the phone certificate's keys never leave this computer
+                continue
+            files[name] = f
     lists = {}                     # without the scenes: each scene's flights list, so a rebuild shows them again
     if "scenes" not in kinds and ("flights" in kinds or "training" in kinds):
         for f in (root / "scenes").glob("*/scene.json") if (root / "scenes").exists() else []:

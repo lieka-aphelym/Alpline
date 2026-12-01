@@ -6,7 +6,10 @@ import { initVideo } from './video.js';
 import { initCameraModes } from './camera.js';
 import { initSim } from '../sim/sim.js';
 import { loadVolumes } from './volume.js';
-import { initTabs, pressable } from '../core/tabs.js';
+import { pressable } from '../core/tabs.js';
+import { initModes, settingsSummary, keepIn, moveWide } from './modes.js';
+import { createFlatMap } from './flatmap.js';
+import { initFlightList } from './flightlist.js';
 import { LITE, PHONE, LIGHT } from '../core/env.js';
 import { createHud } from './hud.js';
 import { createLinks } from './links.js';
@@ -561,8 +564,36 @@ function updateSignalSummary(agl, layer) {
     fig.hiddenPct = Math.round(layer.blocked * 100);
     txt += ` Flying at ${agl} m, the drone is hidden by terrain over ${fig.hiddenPct}% of the map.`;
   }
-  $('sumSignal').innerHTML = txt;
   updateInstrSignal(fig);
+  prepareReach(fig, agl, range);
+  S.flat?.changed();
+}
+// Prepare, "Video reaches": the range, the share of it in sight, and the height that keeps the picture over most of it
+function prepareReach(fig, agl, range) {
+  const km = range >= 1000;
+  $('pRange').textContent = km ? (range / 1000).toFixed(1) : String(Math.round(range));
+  $('pRangeU').textContent = km ? 'km' : 'm';
+  const sight = fig.sight ?? (fig.hiddenPct != null ? 100 - fig.hiddenPct : null);
+  $('pSight').textContent = sight ?? '–';
+  $('pReach').dataset.s = sight == null ? '' : sight >= 70 ? 'ok' : sight >= 40 ? 'warn' : 'bad';
+  let advice = '';
+  if (S.vol?.ceilAt) {                     // the height under which 80 % of the ground within range stays in sight
+    const p = S.meta.pilot, N = 70, ceil = [];
+    for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
+      const x = ((a + 0.5) / N) * S.W, y = ((b + 0.5) / N) * S.H;
+      if (Math.hypot(x - p.x, y - p.y) > range) continue;
+      const c = S.vol.ceilAt('los', x, y); if (c != null) ceil.push(c);
+    }
+    if (ceil.length) {
+      ceil.sort((u, v) => u - v);
+      const h80 = Math.max(5, Math.ceil(ceil[Math.floor(ceil.length * 0.8)] / 10) * 10);
+      advice = h80 <= agl ? `At ${agl} m the picture holds over most of the ground within range.`
+        : h80 > 300 ? 'Even 300 m up, the terrain hides a fifth of the ground within range: stay on the open side.'
+          : `Fly above <b>${h80} m</b> to keep the picture over 80 % of the ground within range.`;
+    }
+  }
+  if (fig.cover != null && fig.cover < 20) advice += ` The range covers only ${fig.cover < 1 ? 'under 1' : fig.cover} % of the map: past ${fig.rangeTxt} the picture is lost.`;
+  $('pAdvice').innerHTML = advice;
 }
 function corDistLocal(pts, x, y) {
   let d = Infinity;
@@ -578,8 +609,8 @@ function showZoneAge() {
   const f = S.meta.geozones?.fetched;
   if (!f) { $('zonesAge').textContent = 'zone data: none yet'; return; }
   const days = Math.floor((Date.now() - Date.parse(f.replace(' ', 'T'))) / 864e5);
-  $('zonesAge').innerHTML = `zone data from ${f.slice(0, 10)} · ${days <= 0 ? 'today' : days === 1 ? '1 day old' : `${days} days old`}`
-    + (days > 7 ? ' · <b class="warn">refresh before flying</b>' : '');
+  $('zonesAge').innerHTML = `data of ${f.slice(0, 10)}, ${days <= 0 ? 'today' : days === 1 ? '1 day old' : `${days} days old`}`
+    + (days > 7 ? ': <b class="warn">refresh before flying</b>' : '');
 }
 async function refreshZones() {
   const b = $('zonesRefresh'); b.disabled = true; $('zonesAge').textContent = 'downloading the current zones…';
@@ -606,8 +637,10 @@ function updateZoneSummary() {
   const by = (sev) => act.filter((zn) => zn.info.sev === sev).length;
   const parts = [[by(3), 'forbidden', 'forbidden'], [by(2), 'needs permission', 'need permission'], [by(1), 'has conditions', 'have conditions']]
     .filter(([n]) => n).map(([n, one, many]) => `${n} ${n > 1 ? many : one}`);
-  $('sumZones').innerHTML = act.length ? `<b>${act.length} no-fly zone${act.length > 1 ? 's' : ''}</b> on this map today: ${parts.join(', ')}. Click one in the list for its rules.`
+  $('sumZones').innerHTML = act.length ? `<b>${act.length} no-fly zone${act.length > 1 ? 's' : ''}</b> on this map today: ${parts.join(', ')}. Click one for its rules.`
     : 'No no-fly zone on this map today.';
+  // the card turns amber when a zone needs permission or forbids flying
+  $('pZones').dataset.s = by(3) ? 'bad' : by(2) ? 'warn' : act.length ? 'quiet' : 'ok';
 }
 
 // ------------------------------------------------------------------ 2D shadow on terrain vs 3D volumes
@@ -654,8 +687,8 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (bh) {
     const b = bh.item, p = S.meta.pilot;
     const cx = b.p.reduce((s, q) => s + q[0], 0) / b.p.length, cy = b.p.reduce((s, q) => s + q[1], 0) / b.p.length;
-    pk.innerHTML = `<b>${esc(b.name || 'Building')}</b> · ${(b.t - b.b).toFixed(1)} m high<br>roof ${b.t.toFixed(0)} m · ${fmtDist(Math.hypot(cx - p.x, cy - p.y, b.t - p.z))} from pilot`
-      + `<br><span class="muted">${b.k !== 'yes' ? `${esc(b.k)} · ` : ''}height ${b.src === 'dsm' ? 'measured (swissSURFACE3D)' : 'estimated (OSM tags)'}</span>`;
+    pk.innerHTML = `<b>${esc(b.name || 'Building')}</b>, ${(b.t - b.b).toFixed(1)} m high<br>roof ${b.t.toFixed(0)} m, ${fmtDist(Math.hypot(cx - p.x, cy - p.y, b.t - p.z))} from pilot`
+      + `<br><span class="muted">${b.k !== 'yes' ? `${esc(b.k)}, ` : ''}height ${b.src === 'dsm' ? 'measured (swissSURFACE3D)' : 'estimated (OSM tags)'}</span>`;
     pk.style.left = `${e.clientX + 14}px`; pk.style.top = `${e.clientY + 10}px`;
     pk.classList.remove('hidden');
     return;
@@ -666,8 +699,8 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const p = S.meta.pilot, g = S.meta.grid;
   const d = Math.hypot(h.x - p.x, h.y - p.y, h.h - p.z);
   const zh = S.zones ? S.zones.zonesAt(h.x, h.y) : [];
-  pk.innerHTML = `<b>${h.h.toFixed(0)} m</b> · ${fmtDist(d)} from pilot<br><span class="muted">${gridName(g.crs)} ${(g.min_e + h.x).toFixed(0)} / ${(g.min_n + h.y).toFixed(0)}</span>` +
-    zh.map(({ zone: z }) => `<br><b style="color:${z.info.color}">${z.info.label}</b> · ${esc(z.name)}<br><span class="muted">${fmtLimits(z)}</span>`).join('');
+  pk.innerHTML = `<b>${h.h.toFixed(0)} m</b>, ${fmtDist(d)} from pilot<br><span class="muted">${gridName(g.crs)} ${(g.min_e + h.x).toFixed(0)} / ${(g.min_n + h.y).toFixed(0)}</span>` +
+    zh.map(({ zone: z }) => `<br><b style="color:${z.info.color}">${z.info.label}</b>: ${esc(z.name)}<br><span class="muted">${fmtLimits(z)}</span>`).join('');
   pk.style.left = `${e.clientX + 14}px`; pk.style.top = `${e.clientY + 10}px`;
   pk.classList.remove('hidden');
 });
@@ -700,12 +733,12 @@ function initGroundUi() {
     : bm.error ? `No 3D buildings: the OpenStreetMap download failed (${esc(bm.when || '')}): ${esc(bm.error)}`
       : bm.count === 0 ? 'No buildings in this area on OpenStreetMap.' : '';
   $('bldMissing').classList.toggle('hidden', !why);
-  if (why) $('bldMissing').innerHTML = `${why}${bm && bm.count === 0 && !bm.error ? '' : '<br>Fix: <code>python -m fpv3d buildings</code> or Map → [saved] → Buildings.'}`;
+  if (why) $('bldMissing').innerHTML = `${why}${bm && bm.count === 0 && !bm.error ? '' : '<br>Fix: <code>python -m fpv3d buildings</code> or the locations map, Buildings.'}`;
   if (S.bld) {
     $('bldOn').checked = S.ground === 'bare' || m.surface === 'dtm';
     S.bld.set({ visible: $('bldOn').checked });
     $('bldOn').onchange = () => S.bld.set({ visible: $('bldOn').checked });
-    $('bldCount').textContent = `${S.bld.count} · ${m.buildings.heights_from_dsm || 0} measured`;
+    $('bldCount').textContent = `${S.bld.count}, ${m.buildings.heights_from_dsm || 0} measured`;
   }
   $('detailRow').classList.toggle('hidden', !S.detail?.enabled);
   // the showcase quality: offered on a computer only, and only where the area is drawn coarser than its data
@@ -717,7 +750,7 @@ function initGroundUi() {
   };
   $('detailOn').onchange = () => S.detail.set($('detailOn').checked);
   const full = v.grid.res;
-  $('meshInfo').textContent = S.detail?.enabled ? `Mesh: ${S.detail.info}${m.detail ? ` · sharp photo ${m.detail.res} m near the pilot` : ''}`
+  $('meshInfo').textContent = S.detail?.enabled ? `Mesh: ${S.detail.info}${m.detail ? `; sharp photo ${m.detail.res} m near the pilot` : ''}`
     : `Mesh: ${full} m everywhere${v.step > 1 ? '' : ''}`;
 }
 
@@ -752,7 +785,7 @@ function initUI() {
   S.info = { pilotFrom, ground: onlyWorld ? 'coarse: trees and roofs partly in it' : ground, creditBox };   // instruments.js
   $('sceneInfo').innerHTML = (m.corridor
     ? `Route ${(m.corridor.length_m / 1000).toFixed(1)} km, ${2 * m.corridor.width_m} m wide`
-    : `${(S.W / 1000).toFixed(1)} × ${(S.H / 1000).toFixed(1)} km area`) + ` · terrain every ${m.grid.res} m, ${ground}<br>Pilot position: ${pilotFrom}` + mixed + creditBox;
+    : `${(S.W / 1000).toFixed(1)} × ${(S.H / 1000).toFixed(1)} km area`) + `, terrain every ${m.grid.res} m, ${ground}<br>Pilot position: ${pilotFrom}` + mixed + creditBox;
   initGroundUi();
   $('orthoOn').disabled = !m.ortho;
   $('surroundRow').classList.toggle('hidden', !S.surround);
@@ -769,7 +802,7 @@ function initUI() {
   };
   $('orthoOn').onchange = () => { S.terrainMat.uniforms.uUseOrtho.value = $('orthoOn').checked && m.ortho ? 1 : 0; };
   $('exag').oninput = () => setExaggeration(+$('exag').value);
-  $('losLink').textContent = `(${m.links[m.primary_link].name})`;
+  $('losLink').textContent = m.links[m.primary_link].name;
   $('losAgl').innerHTML = m.los_layers.map((l) => `<option value="${l.agl}">${l.agl} m above the ground</option>`).join('');
   $('losAgl').onchange = () => { $('losFollow').checked = false; S.lastAgl = null; pickLosLayer(); };
   // a clean map by default: the signal colours and the range circle only when asked for (the instruments still give
@@ -830,22 +863,19 @@ function initUI() {
   S.bat = initBattery({ S, $, seek: (t) => { S.time = t; updateDrone(); V.seekToLog(t); S.requestRender?.(200); },
     onChange: () => { if (S.track) refreshColorModes(); } });
   $('panel').addEventListener('tabchange', (e) => S.bat?.tabChanged(e.detail));
-  S.tabs = initTabs($('panel'), { storageKey: 'fpv3d:tab4', fallback: 'map' });
-  S.bat.tabChanged(S.tabs.current);
-  if (params.get('tab')) S.tabs.show(params.get('tab'), { keepOpen: true });   // e.g. ?tab=fly from the launcher
-  $('topbar').querySelector('h1').onclick = () => S.tabs.toggle();
-  // a wide screen opens on the terrain: the panel starts closed until a tab is clicked (then that choice is kept)
-  try {
-    if (matchMedia('(min-width: 1000px) and (min-height: 501px)').matches && localStorage.getItem('fpv3d:tab4:collapsed') == null
-      && !params.get('tab')) S.tabs.toggle(true);
-  } catch { /* private mode */ }
-  // keys 1..6 jump to a panel tab
-  addEventListener('keydown', (e) => {
-    if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('sim-on')) return;
-    const b = $('panel').querySelectorAll('.rail button[data-tab]')[+e.key - 1];
-    if (b && /^[1-9]$/.test(e.key)) b.click();
-  });
-  setTimeout(() => S.tabs.refreshDim(), 0);
+  S.flist = initFlightList({ S, $ });
+  S.flist.render();
+  $('trkDelOk').onclick = () => S.flist.remove(async () => { rememberFlight(''); await refreshTracks(); $('trackPick').value = ''; clearTrack(); });
+  $('goFly').onclick = () => S.modes.show('fly');
+  keepIn($('linkEdit'), '#lnkAdv', $('lnkAdvSlot'));            // the exact radio values live in Settings
+  moveWide($('flightsSec'), $('flights'));                        // the flight list: left of the view on a wide screen
+  $('tlLegend').innerHTML = [['ok', 'in sight'], ['hidden', 'hidden by terrain'], ['lost', 'signal lost']]
+    .map(([k, t]) => `<span style="--c:${COL.STATE[k]}">${t}</span>`).join('');
+  S.modes = initModes({ $, asked: params.get('mode') || params.get('tab'), onChange: modeChanged });   // ?tab=fly from the launcher
+  $('topbar').querySelector('h1').onclick = () => S.modes.toggle();
+  initMapStyle();
+  const sum = () => settingsSummary($);
+  addEventListener('change', () => setTimeout(sum, 0), true); sum();
   // space plays / pauses, except on a control reached with the keyboard (Tab): there it presses that control.
   // After a mouse click space still plays. (:focus-visible cannot tell the two apart: any key press turns it on.)
   let tabbed = false;
@@ -855,7 +885,53 @@ function initUI() {
   addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target.tagName !== 'INPUT' && !ownSpace(e.target)) { e.preventDefault(); togglePlay(); } });
 }
 
-function setPlayingUi(on) { S.playing = on; $('play').textContent = on ? '[pause]' : '[play]'; }
+function setPlayingUi(on) { S.playing = on; $('play').textContent = on ? 'pause' : 'play'; }
+
+// ------------------------------------------------------------------ modes and map styles
+// FLY on a wide screen is the field page; leaving FLY puts it away (a live flight goes on). Settings hide the view.
+function modeChanged(mode, before) {
+  if (S.field && !PHONE && !window.ALPLINE_DEMO) {           // the online demo has no radio: no field page
+    const wide = matchMedia('(min-width: 1000px) and (min-height: 501px)').matches;
+    if (mode === 'fly' && before && before !== 'fly' && wide) S.field.enter();
+    else if (mode !== 'fly' && S.field.on) S.field.show(false);
+  }
+  if (mode === 'review') { S.flist?.header(); S.flat?.fitTrack(); } else if (mode === 'prepare') S.flat?.fit(); else if (mode === 'fly') S.flat?.fitPilot();
+  $('pick')?.classList.add('hidden');
+  requestRender(400);
+}
+const STYLE_KEY = 'fpv3d:mapStyle';
+const STYLE_NAMES = { A: 'A Tactical', B: 'B Sunlight', C: 'C Photo 3D' };
+function setMapStyle(style, { keep = true } = {}) {
+  if (!STYLE_NAMES[style]) style = 'C';
+  S.mapStyle = style;
+  S.flat?.set(style === 'C' ? null : style);
+  document.body.dataset.style = style;
+  $('styleBtn').innerHTML = `<span class="lb">Map</span> ${STYLE_NAMES[style]}`;
+  $('styleSeg').querySelectorAll('button').forEach((b) => {
+    const on = b.dataset.v === style; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+  });
+  if (keep) { try { localStorage.setItem(STYLE_KEY, style); } catch { /* private window */ } }
+  $('pick')?.classList.add('hidden');
+  requestRender(400);
+}
+function initMapStyle() {
+  $('styleSeg').innerHTML = Object.entries(STYLE_NAMES).map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="false">${v}</button>`).join('');
+  $('styleSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) setMapStyle(b.dataset.v); };
+  const order = ['A', 'B', 'C'], next = () => setMapStyle(order[(order.indexOf(S.mapStyle) + 1) % 3]);
+  $('styleBtn').onclick = next;
+  addEventListener('keydown', (e) => {
+    if ((e.key === 'm' || e.key === 'M') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey
+      && !document.body.classList.contains('sim-on')) next();
+  });
+  let kept = null; try { kept = localStorage.getItem(STYLE_KEY); } catch { /* private window */ }
+  setMapStyle(params.get('style') || kept || 'C', { keep: false });
+  // a training flight is flown in 3D: the flat map steps aside while it runs, and comes back after
+  new MutationObserver(() => {
+    const sim = document.body.classList.contains('sim-on');
+    if (sim && S.mapStyle !== 'C') { S.styleBeforeSim = S.mapStyle; setMapStyle('C', { keep: false }); }
+    else if (!sim && S.styleBeforeSim) { setMapStyle(S.styleBeforeSim, { keep: false }); S.styleBeforeSim = null; }
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+}
 function togglePlay() {
   if (!S.track) return;
   if (S.playing) { V.pause(); setPlayingUi(false); return; }
@@ -967,10 +1043,11 @@ function fillTrackPickers(selectFile) {
   const label = (t) => t.name;
   $('trackPick').innerHTML = tr.length ? '<option value="">(none)</option>' + tr.map((t) => `<option value="${esc(t.file)}">${esc(label(t))}</option>`).join('') : '<option value="">(no flight yet)</option>';
   if (!tr.length) {                         // empty: a hovering drone and how to get a first flight
-    $('trackInfo').innerHTML = '<span class="droneEmpty"><span id="noFlightDrone"></span><span>No flight yet. Add a log (<code>python -m fpv3d add-log</code>), fly a training flight or record one live (both in <b>[fly]</b>).</span></span>';
+    $('trackInfo').innerHTML = '<span class="droneEmpty"><span id="noFlightDrone"></span><span>No flight yet. Add a log (<code>python -m fpv3d add-log</code>), fly a training flight or record one live (both in <b>Fly</b>).</span></span>';
     mountDrone($('noFlightDrone'), { size: 44 }).loop('hover');
   }
   $('trackPick').value = selectFile || (S.track ? S.trackFile || '' : '');
+  S.flist?.render();
   const cur = $('cmpPick').value;
   $('cmpPick').innerHTML = '<option value="">(none)</option>' + tr.map((t) => `<option value="${esc(t.file)}">${esc(label(t))}</option>`).join('');
   if ([...$('cmpPick').options].some((o) => o.value === cur)) $('cmpPick').value = cur;
@@ -1009,7 +1086,7 @@ function fillZoneUi() {
   const list = z.zones.filter((zn) => z.state.showInactive || isActive(zn)).sort((a, b) => b.info.sev - a.info.sev);
   $('zoneList').innerHTML = list.length ? list.map((zn) => `<li data-i="${zn.idx}">
       <i style="background:${zn.info.color}"></i><span class="t">${esc(zn.name)}</span>
-      <span class="muted">${zn.info.label}${isActive(zn) ? '' : ' · not active now'}</span></li>`).join('')
+      <span class="muted">${zn.info.label}${isActive(zn) ? '' : ', not active now'}</span></li>`).join('')
     : '<li class="muted">No zone in this map area (per FOCA data).</li>';
   $('zoneList').querySelectorAll('li[data-i]').forEach((li) => pressable(li, () => showZone(z.zones[+li.dataset.i])));
 }
@@ -1019,7 +1096,7 @@ function showZone(zn) {
   const c = toWorld(cx, cy, demHeight(Math.min(Math.max(cx, 0), S.W), Math.min(Math.max(cy, 0), S.H)));
   if (CAM.usesOrbit()) { controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(-span * 0.6, span * 0.8, span * 0.9)); }
   const when = zn.permanent ? 'permanent' : `${zn.start ? zn.start.slice(0, 16).replace('T', ' ') : '…'} → ${zn.end ? zn.end.slice(0, 16).replace('T', ' ') : '…'}`;
-  $('zoneDetail').innerHTML = `<b style="color:${zn.info.color}">${zn.info.label}</b> · ${esc(zn.name)}<br>
+  $('zoneDetail').innerHTML = `<b style="color:${zn.info.color}">${zn.info.label}</b>: ${esc(zn.name)}<br>
     <span class="muted">Height:</span> ${fmtLimits(zn)}<br><span class="muted">Valid:</span> ${when}${isActive(zn) ? '' : ' <b>(not active now)</b>'}<br>
     ${zn.conditions ? `<span class="muted">Rule:</span> ${zn.conditions}<br>` : ''}${zn.message ? `${zn.message}<br>` : ''}
     ${zn.authority ? `<span class="muted">Authority:</span> ${zn.authority}<br>` : ''}${zn.url ? `<a href="${zn.url}" target="_blank" rel="noopener">More information / permits</a>` : ''}`;
@@ -1057,8 +1134,9 @@ function clearTrack() {
   for (const o of [S.velArrow, S.accArrow, S.beam]) if (o) o.visible = false;
   $('timeline').classList.add('hidden');
   $('hud').innerHTML = '';
-  $('trackInfo').innerHTML = S.meta.tracks.length ? `No flight shown. Pick one above to replay it (${S.meta.tracks.length} saved).` : $('trackInfo').innerHTML;
+  $('trackInfo').innerHTML = S.meta.tracks.length ? '' : $('trackInfo').innerHTML;
   S.bat?.trackChanged(null);
+  S.flist?.render();
   if (S.cmp) { buildCompareObjects(); renderCompare(); }
   S.prof?.redraw();
   S.requestRender?.(300);
@@ -1085,6 +1163,8 @@ async function loadTrack(file) {
   S.prof?.redraw();
   if (S.cmp) { buildCompareObjects(); renderCompare(); }
   S.bat?.trackChanged(tm);
+  S.flist?.render();
+  S.flat?.changed();
 }
 
 function refreshColorModes(rebuild = true) {
@@ -1100,14 +1180,14 @@ async function loadScene(name) {
   loadStep('Opening the location…');
   S.meta = await getJSON(S.base + 'scene.json');
   splashPhoto(S);                                   // the place's own photo, sharpening as the scene loads
-  loadStep(`${S.meta.title || name} · terrain…`); splashProgress(0.2);
+  loadStep(`${S.meta.title || name}: terrain…`); splashProgress(0.2);
   const g = S.meta.grid;
   S.W = g.max_e - g.min_e; S.H = g.max_n - g.min_n; S.hBase = S.meta.elevation.min;
   S.ground = groundChoice();
   await loadOverview(S.ground === 'bare' ? 'dtm' : 'surface');
   buildTerrain();
   if (S.meta.ortho) {
-    loadStep(`${S.meta.title || name} · aerial photo…`); splashProgress(0.45);
+    loadStep(`${S.meta.title || name}: aerial photo…`); splashProgress(0.45);
     const t = await loadTex(S.base + S.meta.ortho);
     S.terrainMat.uniforms.uOrtho.value = t; S.terrainMat.uniforms.uUseOrtho.value = 1;
   }
@@ -1119,10 +1199,11 @@ async function loadScene(name) {
   S.detail = initDetail({ S, scene3, camera, controls, terrainVS, terrainFS: TERRAIN_FS, api: S.view.api, which: S.view.which, showcase: SHOWCASE,
     groundY: CAM.groundY, freeView: () => !CAM.usesOrbit() });
   buildPilot();
+  S.flat = createFlatMap({ S, $, demHeight, isActive });
   initUI();
   initInstruments({ S });
   await pickLosLayer();
-  loadStep(`${S.meta.title || name} · signal shadows…`); splashProgress(0.75);
+  loadStep(`${S.meta.title || name}: signal shadows…`); splashProgress(0.75);
   try { S.vol = await loadVolumes({ scene3, S, demHeight }); } catch (e) { console.warn('3D volumes', e); S.vol = null; }
   if (S.vol?.overlay) {   // any height works now: offer a finer list
     $('losAgl').innerHTML = [5, 10, 20, 30, 45, 60, 90, 120, 150, 200, 300].map((a) => `<option value="${a}" ${a === 30 ? 'selected' : ''}>${a} m above the ground</option>`).join('');
@@ -1136,20 +1217,25 @@ async function loadScene(name) {
     $('profClose').onclick = () => S.prof.show(false);
     S.prof.show(true);
   }
-  // the field page (F1b): one screen around the view during a live flight; not on a phone, which has its own layout
+  // the field page: one screen around the view during a live flight. F1b on a wide screen; on a phone M1 held upright
+  // and M4 on its side (field.css). On a phone it opens when a flight is followed or with [field page].
   try {
-    if (!PHONE) {
+    {
       S.field = createFieldPage({ $, S,
         onEnd: () => $('liveDisconnect').click(),
         onConnect: () => {                          // no port picked yet: open the Fly settings where it is chosen
           if ($('liveSrc').value === 'serial' && !$('livePort').value) {
             document.body.classList.add('field-panel');
-            document.querySelector('.rail button[data-tab="fly"]')?.click();
+            S.modes?.show('fly', { keepOpen: true });
           } else $('liveConnect').click();
         },
+        onFollow: () => $('liveFollowRun').click(),     // a flight another screen started on this place
         onBlackbox: () => $('bbGet')?.click() });
       $('liveFieldBtn').onclick = () => S.field.enter();
-    } else $('liveFieldBtn').classList.add('hidden');
+      // the field page opens by itself when a live flight connects: that is FLY, whichever mode was on
+      addEventListener('fieldpage', (e) => { if (e.detail && S.modes.current !== 'fly') S.modes.show('fly', { keepOpen: true }); });
+      if (S.modes.current === 'fly' && !PHONE) modeChanged('fly', 'prepare');
+    }
   } catch (e) { console.warn('field page', e); S.field = null; }
   try {
     S.live = initLive({ S, scene3, camera, controls, toWorld, demHeight, signalHeight, field: S.field,
@@ -1157,7 +1243,7 @@ async function loadScene(name) {
       onStart: () => { if (S.playing) togglePlay(); } });
   } catch (e) { console.warn('live', e); }
   try { initBlackbox({ S, $, onAdded: async (file) => { await refreshTracks(file); S.field?.today(); } }); } catch (e) { console.warn('blackbox', e); }
-  window.__alpline = { live: S.live };            // for the automated browser checks
+  window.__alpline = { live: S.live, flat: S.flat };   // for the automated browser checks
   try { S.zones = await loadZones({ S, scene3, toWorld, demHeight }); } catch (e) { console.warn('geozones', e); S.zones = null; }
   if (S.zones) S.terrainMat.uniforms.uZones.value = S.zones.texture;
   ['zonesOn', 'zonesWalls', 'zonesInactive'].forEach((id) => { $(id).onchange = applyZones; });
@@ -1170,6 +1256,8 @@ async function loadScene(name) {
   camera.position.set(-span * 0.35, p.y + span * 0.45, span * 0.75);
   scene3.fog = new THREE.Fog(0x9fb8cf, span * 1.5, span * 6);
   if (S.meta.tracks.length) { const f = rememberedFlight(); $('trackPick').value = f; await loadTrack(f); }
+  S.flat.sceneLoaded();
+  S.flist.render();
   await closeSplash();
 }
 
@@ -1269,7 +1357,10 @@ renderer.setAnimationLoop(() => {
   // live flight, nobody touching the view and the camera still: 20 frames a second are enough for the drone alone.
   // A camera that follows the drone moves the whole picture: that is drawn at full rate, or it judders.
   const capped = liveOn && !RENDER_ALWAYS && !orbitMoved && !camMoved && now - PERF.lastUser > 400 && now - PERF.lastRender < LIVE_FRAME_MS;
-  if (want && !capped) {
+  S.flat?.frame();
+  // a flat map style, or the settings page: the 3D view is not seen, so it is not drawn (the laptop's graphics rest)
+  const hidden3d = S.flat?.on || document.body.dataset.mode === 'settings';
+  if (want && !capped && !hidden3d) {
     renderer.render(scene3, camera);
     PERF.rendered = true; PERF.lastRender = now;
     _lastCamPos.copy(camera.position); _lastCamQuat.copy(camera.quaternion);
@@ -1290,6 +1381,6 @@ boot().catch((e) => {
   const lg = l.querySelector('.spScene'); if (lg) lg.style.display = 'none';
   const box = document.createElement('div'); box.className = 'droneSplash'; l.prepend(box);
   mountDrone(box, { size: 112 }).loop('hover');
-  const a = document.createElement('a'); a.href = 'map.html'; a.textContent = '[locations map]'; a.className = 'navlink';
+  const a = document.createElement('a'); a.href = 'map.html'; a.textContent = 'Locations map'; a.className = 'navlink';
   a.style.marginTop = '14px'; l.append(a);
 });

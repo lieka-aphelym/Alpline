@@ -4,6 +4,62 @@ What changed in each release of Alpline. Newest first.
 
 ## Unreleased
 
+- **Security: files outside the scenes folder can no longer be read.** An address such as `/scenes/C:/...` served any
+  file of the disk to this computer or to a phone that knew the PIN. Every path that comes with a request (a scene's
+  files, the flight to replay, the place to delete or rename, the place to copy radio settings from) must now stay in
+  its folder, and a title can no longer break its location file. Found by an audit of the code (`docs/audit-2026-11-30.md`).
+- **A new places page.** The page where places are made was the busiest of the app: a light, colourful map with
+  every drone zone of Switzerland in blobs, a list where names were cut ("00..."), and a long form whose cost and
+  build button sat below the screen. Now it has the bar of the 3D viewer, with **0 Places** before 1 Prepare, 2 Fly and
+  3 Review (which open the chosen place in that mode, also with the keys 1, 2, 3). **Your places** is a table: number,
+  name, side, detail, flights, the day of the last flight, and a state (built, zones over a week old, not built). The
+  chosen place's card shows how far the video reaches, how much is in sight at 30 m, its zones and when they were
+  checked, and **Prepare**, **Edit and rebuild**, **Rename**, **Delete**. The map is dark by default (the grey
+  swisstopo map turned negative; light and photo are one click away), with each place as a numbered square. **A new
+  place** takes three steps on the right of the map: where (click where you stand; drag the pilot, the centre or a
+  corner to resize), terrain (size, detail, ground) and radio, with what it costs (download, what is already here,
+  scene size) and the build button always in view. **0 Places** is also in the 3D viewer's bar, and key 0 opens it
+  (not during a live flight).
+- **The launcher's home, in the same look.** A strip of states under the bar says at a glance whether the server
+  runs, the internet answers, a drone or a radio is plugged in, the phone shares, and when the last backup was made.
+  The home page shows the chosen place with its numbers in a row of cells and three buttons, **1 Prepare**, **2 Fly
+  live** and **3 Review** (the day of its last flight), the last flights of every place, and what is left to do
+  (flights without a battery pack, zones to refresh). The terminal look draws the place as amber contour lines of its
+  bare ground with the video's reach, instead of a blurred block picture. The launcher takes the colours of the
+  viewer, its "Map" page is now **Places**, and no "·" separates words any more.
+- **The field page on the phone.** A phone that follows the computer's flight now gets the field page too, as one
+  column held upright (the four states, the view, distance, height, time and link, the warning, one button) and as
+  the wide page's layout when turned on its side (view on the left, six readouts on the right). Turning the phone
+  switches between the two. What only the computer can do (the drone on USB, the pack, the blackbox) stays there.
+- **Safer phone sharing.** The certificate the phone installs can now only vouch for this computer on your own
+  network (private addresses, localhost), never for another site, even if its key were copied; its keys are left out
+  of backups. A certificate made before can be renewed on the phone page (the phone then installs the new one).
+  While the secure page runs, a phone that opens the plain http address is sent to it before the PIN is read.
+- **Lighter server.** Pages and the live flight reuse one connection (HTTP/1.1); the browser keeps pages and scene
+  files and only asks whether they changed; the map page's cache overview is no longer rebuilt from the disk each
+  time. On Linux (a Raspberry Pi) the launcher uses fonts that exist there, so the terminal look stays aligned.
+- **Three modes instead of five tabs, and one settings page.** The field test found the viewer scattered: settings
+  mixed with actions, "Fly" and "Follow" meaning several things, flights as raw file names, the pack chosen in four
+  places. The top bar now has **1 Prepare** (F1: how far the video reaches, how much of the area stays in sight and
+  the height to fly above, today's no-fly zones, your video and control systems, what the map shows), **2 Fly** (F2:
+  the field page, now with *Connection*, *Training* and *Leave*, and a 3D view that reaches down beside the buttons:
+  about half as tall again on a laptop; when another screen already flies this place, its big button reads
+  *Follow this flight* instead of *Connect radio*) and **3 Review** (F3: the flights grouped by day, with
+  their time, a readable name and LIVE, BLACKBOX or SIM tags, a live log and the blackbox of one flight on one row;
+  six readouts, the pack of that flight, compare, rename and **delete**, which moves the flight to `deleted/`).
+  **Settings** gathers everything that was spread over the Fly and Signal tabs. Help sits behind a **?**, tick boxes
+  are left of their words, everything to touch is at least 48 px high, and no "·" separates words any more.
+- **Two flat map styles for the field.** One button in the top bar (or M) switches between **A Tactical** (black,
+  white contour lines every 10 m, green where the video reaches, magenta where the terrain hides the drone, amber
+  dashed no-fly zones, range rings, scale, north), **B Sunlight** (black on white, hidden ground hatched, for a screen
+  in the sun) and **C**, the photo in 3D. A and B draw no 3D terrain and no photo, so a laptop's integrated graphics
+  stay cool during a live flight. Both also show the grid coordinates (LV95 or UTM) with a readout under the mouse,
+  contour heights, summits, buildings, roads and paths (OpenStreetMap, fetched once for places built before) and the
+  coarse terrain around the area, over a light relief shading. Contours come from the bare ground, smoothed, and
+  their interval follows the zoom and the slope (10 m close in, up to 100 m far out), so steep ground is not a wall
+  of lines. The map stops at the edge of that surrounding terrain instead of sliding into
+  empty space, zone names are placed so they never cover each other, and moving the map stays smooth: the still
+  layers are drawn once and moved by the browser, not drawn again every frame.
 - **Calmer warnings, and two kinds of them.** The field test's logs showed the radio link at 99-100 % in every
   shadow the terrain model predicted (down to 18-25 m below the line of sight), while the sounds repeated every second.
   - **Predicted** (the terrain model): the signal now goes through 20 m below the line of sight before it counts

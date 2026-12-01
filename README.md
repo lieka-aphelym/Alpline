@@ -23,7 +23,7 @@ failed.
 
 ## How it is organised
 
-Each place is just a YAML file in `data/locations/`. The easiest way to make one is the launcher's map page; an
+Each place is just a YAML file in `data/locations/`. The easiest way to make one is the places page (*0 Places*); an
 example for the Gotthard Pass is in `examples/gotthard.yaml` (see [Use it](#use-it)). Nothing in the code is tied to a place.
 
 Your own files (locations, flights, built scenes, packs, downloads) all live in `data/`, so the top of the project shows only the program. A project from before this layout moves them there by itself at the first start. Commands such as `python -m fpv3d build locations/gotthard.yaml` still work from the project folder: a path that is not found there is looked for in `data/`.
@@ -57,18 +57,22 @@ Alpline/
 Double-click **`Alpline.bat`** in the project folder (or start the installed app). The pages are tabs along the top
 (game look) or a bar of function keys along the bottom (terminal look), with the same status and buttons on every page:
 
-- **Header:** *online / offline*, the server (*server full :8000*, or *off*), *[stop]*, *[3d viewer]* (opens the
-  selected location) and *[locations map]*. Opening something starts the local server; closing the window stops it.
+- **States**, under the pages: the server (*running full*, or *off*, with *[stop]*), the internet, a drone or a
+  radio on USB, the phone, and the last backup; a filled square when all is well. Opening something starts the local
+  server; closing the window stops it.
 - **Two looks** (*settings → look*, the launcher restarts in the new one): **game**, the places as pictures, and
   **terminal**, one amber colour and everything on keys. Same pages, keys and actions in both. **F1** to **F7** open
   the pages in their order.
-- **home** (the first page): the selected location, big. In the game look its aerial photo fills the page with its
-  name, size, video range, share in sight at 30 m and flights, a **FLY IN 3D** button, and the other locations as photo
-  cards along the bottom (click = select, double-click = open). In the terminal look the locations are a list, the
-  selected one is drawn as a relief of its real heights in big amber blocks (shaded from the north-west, the pilot at
-  **X**), and its numbers are plain lines.
-  **↑ ↓** (and **← →** in the game look) choose, **Enter** opens, **M** shows it on the map.
-- **map:** a dark map of Switzerland and its neighbours (swisstopo's grey map), with relief shading inside Switzerland,
+- **home** (the first page): the selected place, big. In the game look its aerial photo fills the page with its
+  name, its numbers in a row of cells (position, area, video range, share in sight at 30 m, zones), three buttons
+  **1 Prepare**, **2 Fly live** and **3 Review** (the day of its last flight), and the other places as photo cards
+  along the bottom (click = select, double-click = open); on the right, the last flights of every place and what is
+  left to do (flights without a battery pack, zones to refresh). In the terminal look the places are a table with the
+  day each was last flown, the selected one is drawn as amber contour lines of its bare ground (the pilot at **X**, the
+  video's reach dotted), and its numbers are plain lines.
+  **↑ ↓** (and **← →** in the game look) choose, **1**, **2**, **3** (or **Enter**) open it in that mode, **M** shows it
+  on the map, **N** makes a new place.
+- **places:** a dark map of Switzerland and its neighbours (swisstopo's grey map), with relief shading inside Switzerland,
   everything outside the border dimmed, and the FOCA drone zones as red outlines (tick box to hide them). Drag to
   move, mouse wheel or *+ / −* to zoom, *fit* frames all your locations (it opens that way), *CH* shows the whole
   country. Zooming in loads sharper map tiles, down to towns, roads and rivers (about 13 m per pixel); the overview
@@ -106,17 +110,17 @@ are cut with "…" (hover for the whole text). Messages appear for a few seconds
 filter, **↑ ↓** move in the list, **Enter** open, **Esc** clear the filter. The locations reload when the window comes
 back to the front.
 
-**On your phone (Android or any phone with Chrome):** the **phone** page, then switch *share on my network* on. The page shows the address (e.g. `http://192.168.1.20:8000`), the PIN and a QR code to scan (click it for a bigger one). Phone and computer must be on the same Wi-Fi; at the field, turn on the phone's hotspot and connect the laptop to it. The first time, allow Python on *private networks* when Windows asks. On the phone the panel becomes a sheet at the bottom with the tabs along its top (*[hide]* folds it), buttons are bigger, and *Add to Home screen* in Chrome gives it an icon. The phone can look, fly the simulator, follow live telemetry (radio on the laptop, shown on both screens at once) and build; deleting and renaming only work on the computer. The phone needs the 6-digit **PIN** once (it is in the QR link); without it other devices on the network get nothing. When the *cryptography* library is installed (the launcher offers it), the phone uses a secure page, `https://<PC address>:8443`: install the PC's certificate once on the phone (the QR page links it and explains the Android steps) so Chrome trusts it, which lets the phone keep its screen on during a live flight. The firewall rule made by the launcher covers ports 8000-8019 and 8443-8462. From a terminal: `python -m fpv3d serve --lan`.
+**On your phone (Android or any phone with Chrome):** the **phone** page, then switch *share on my network* on. The page shows the address (e.g. `http://192.168.1.20:8000`), the PIN and a QR code to scan (click it for a bigger one). Phone and computer must be on the same Wi-Fi; at the field, turn on the phone's hotspot and connect the laptop to it. The first time, allow Python on *private networks* when Windows asks. On the phone the panel becomes a sheet at the bottom with the tabs along its top (*[hide]* folds it), buttons are bigger, and *Add to Home screen* in Chrome gives it an icon. The phone can look, fly the simulator, follow live telemetry (radio on the laptop, shown on both screens at once, with the field page in one column upright or in two columns on its side) and build; deleting and renaming only work on the computer. The phone needs the 6-digit **PIN** once (it is in the QR link); without it other devices on the network get nothing. When the *cryptography* library is installed (the launcher offers it), the phone uses a secure page, `https://<PC address>:8443`: install the PC's certificate once on the phone (the QR page links it and explains the Android steps) so Chrome trusts it, which lets the phone keep its screen on during a live flight. That certificate only works for this computer on your own network (private addresses), never for another site; one made before November 2026 can be renewed on the phone page. While the secure page runs, a phone that opens the plain `http://` address is sent to it. The firewall rule made by the launcher covers ports 8000-8019 and 8443-8462. From a terminal: `python -m fpv3d serve --lan`.
 
 Logs count as **sim** when they come from the training flight (`<location>_sim_<date>` or `logs/sim/`), everything else counts as **real**.
 
-**Building safely:** the map page shows the size of a new location before you build it (scene size and memory needed) and asks before very large builds; a running build has **[cancel build]**. Only one build runs at a time, and the same location can never be built twice at once (another terminal or window is refused). Downloads from swisstopo are retried 3 times (after 5, 15 and 30 s) when the network hiccups. Library versions are fixed in `requirements.txt`.
+**Building safely:** the places page shows the size of a new location before you build it (scene size and memory needed) and asks before very large builds; a running build has **[cancel build]**. Only one build runs at a time, and the same location can never be built twice at once (another terminal or window is refused). Downloads from swisstopo are retried 3 times (after 5, 15 and 30 s) when the network hiccups. Library versions are fixed in `requirements.txt`.
 
 **Disk space:** the launcher's **disk** page shows the size of the download cache, built locations, deleted locations and logs. *[clean unused tiles]* deletes downloaded tiles that none of your location files uses (1 km around each location is kept), *[empty deleted]* empties the deleted folder for good. From a terminal: `python -m fpv3d cache prune --dry-run`, then `python -m fpv3d cache prune`.
 
 **Numbered locations:** a new location gets the next number in front of its name, with as many digits as your existing ones (e.g. `015_north_ridge` after `014_valley`, or `01_...` for the very first). Renaming keeps the number.
 
-The viewer and the map page show the current mode in the small badge next to the title. From a terminal: `python -m fpv3d serve` (Full) or `python -m fpv3d serve --lite`, the same for `map` and `new`. `?mode=lite` / `?mode=full` in the viewer address overrides it for one page.
+The viewer and the places page show the current mode in the small badge next to the title. From a terminal: `python -m fpv3d serve` (Full) or `python -m fpv3d serve --lite`, the same for `map` and `new`. `?mode=lite` / `?mode=full` in the viewer address overrides it for one page.
 
 **What Lite changes** (everything else is the same program):
 
@@ -125,7 +129,7 @@ The viewer and the map page show the current mode in the small badge next to the
 | overview mesh | 1500 × 1500 | 800 × 800 (`&maxgrid=` to change) |
 | sharp close-up patch | 768 × 768 | 384 × 384 |
 | pixels on high-DPI screens | up to 2× | up to 1.25× |
-| new location: terrain (map page) | 2 m | 5 m |
+| new location: terrain (places page) | 2 m | 5 m |
 | new location: aerial photo | 2 m | `auto`: sharpest that stays ≤ 2048 px |
 | new location: signal grid | 10 m | 20 m |
 | new location: flat shadow maps / antenna-edit steps | 4 / 11 | 2 / 4 |
@@ -144,14 +148,15 @@ Existing location files keep their own values in both modes; edit them to change
 
 **Panel and display** (both modes):
 
-- **Plain panel in four tabs:** **[map]** (photo, camera, no-fly zones, this location), **[signal]** (where you lose the drone, radio range), **[flights]** (logs, comparison, video), **[fly]** (training flight, live flight with the radio + warnings). Each tab starts with a one-sentence answer (e.g. *Video reaches about 2.1 km. Flying at 30 m, the drone stays in sight over 64% of that area*); less used settings are under **+ Advanced**. The top bar holds the place, its coordinates, the camera modes and the **Locations** link (the map page). On a wide screen a column on the right shows the key figures at a glance: video range, how much stays in sight, the ground height and position of the pilot, and where the data comes from.
-- **Radio setups instead of dB fields:** *[signal] → Radio range* offers ready-made choices per link (e.g. *25 mW · stock antennas (CH / EU limit)*, *500 mW · patch on the goggles*). The exact numbers are under *Advanced: exact radio values*.
+- **Three modes and one settings page:** **1 Prepare** (F1: can I fly here? how far the video reaches, how much of the area stays in sight and the height to fly above, today's no-fly zones, my video and control systems, what the map shows), **2 Fly** (F2: the field page on a wide screen, the live connection and the training flight), **3 Review** (F3: the flights grouped by day with LIVE, BLACKBOX and SIM tags, the replay with a coloured timeline, six readouts, the pack of that flight, compare, rename, delete). **Settings** holds every setting in one page: warnings, battery and packs, radio and live flight, video and control link, training flight, map and 3D, phone, look, files. Help is behind a **?**. The top bar holds the place, its coordinates, **0 Places** (the places page), the modes and the map style.
+- **Three map styles**, one button in the top bar (or the M key): **A Tactical** (black ground, white contour lines every 10 m, green where the video reaches, magenta where the terrain hides the drone, amber dashed no-fly zones, cyan flight, yellow drone, range rings, scale and north) and **B Sunlight** (black on white, hidden ground hatched) are flat maps with no 3D terrain and no photo, light for a laptop's graphics; they also show a light relief shading, contours spaced to the zoom, grid coordinates, contour heights, summits, buildings, roads and paths (OpenStreetMap) and the coarse terrain around the area. **C** is the photo in 3D.
+- **Radio setups instead of dB fields:** *Prepare → My setup* offers ready-made choices per link (e.g. *25 mW, stock antennas (CH / EU limit)*, *500 mW, patch on the goggles*). The exact numbers are in *Settings → Video and control link*.
 - **Simpler signal display:** *clear*, *no line of sight* and *signal loss likely* (no separate Fresnel state).
 - **Clean flight info box:** distance, height and speed in large type, one bar per radio link (margin, plus LQ when the log has it), the drone zone only when you're in one; the rest under *[more]*.
 - **The pilot in the view:** close up a small tripod with a patch antenna at the real antenna height (written next to
   it) that turns toward the drone; further away a round radio badge on a thin mast. A ground disc with a north tick
-  marks the spot, and dashed **distance rings** at 500 m, 1 km and 2 km lie on the terrain around it (*[map] → Advanced*
-  turns them off). In a live flight that uses another pilot position (take-off point, phone GPS, picked on the map),
+  marks the spot, and dashed **distance rings** at 500 m, 1 km and 2 km lie on the terrain around it (*Prepare → On the
+  map* turns them on and off). In a live flight that uses another pilot position (take-off point, phone GPS, picked on the map),
   the marker and the rings move there, and the location's own point stays as a faded grey ring with a dashed link and
   the distance between the two.
 - **The drone in the view:** close up (under ~250 m from the camera) a small 3D quad that leans into turns and climbs, with a ring in the link colour; further away a round Alpline badge with a chevron pointing where it flies. Always a dashed line down to its shadow on the ground with the height above ground, and in replay a fading tail of the last 5 s. Same look in live flight (faded while the position is only estimated), the training flight's chase view (real attitude) and the see-through ghost of *Compare with*.
@@ -192,7 +197,7 @@ python tests/run_all.py         # all checks (see docs/development.md)
 ## Use it
 
 The commands below use the example location. Copy `examples/gotthard.yaml` to `data/locations/gotthard.yaml` first
-(create the two folders if Alpline has not run yet), or make your own location on the launcher's map page.
+(create the two folders if Alpline has not run yet), or make your own location on the places page.
 
 ```bash
 # 1. Build the Gotthard Pass scene (downloads about 70 MB once, then cached)
@@ -284,7 +289,7 @@ Ideas for future versions. These are intentions, not promises, and there are no 
 **Planned**
 - **Terrain outside Switzerland:** (high priority) a first step is in since 1.1.0: a location anywhere
   builds from the Copernicus 30 m model and a Sentinel-2 satellite photo (10 m, from 2021), see
-  [docs/locations.md](docs/locations.md#outside-switzerland); the map page and the launcher's map cover the world.
+  [docs/locations.md](docs/locations.md#outside-switzerland); the places page and the launcher's map cover the world.
   France (IGN's aerial photo, 20 cm, and 1 m heights) and the United States (USGS 3DEP heights, 1 to 10 m, and the
   NAIP photo, 60 cm) have their national data since 1.2.0; other countries' national data is still to come. Drone zones stay Switzerland-only at first; zones of
   other countries come later.

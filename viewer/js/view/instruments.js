@@ -13,9 +13,9 @@ export function groupDigits(v) {
   return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
-/** 45.8326, 6.8652 -> "45.8326 N · 6.8652 E". */
+/** 45.8326, 6.8652 -> "45.8326 N, 6.8652 E". */
 export function fmtLatLon(lat, lon) {
-  return `${Math.abs(lat).toFixed(4)} ${lat >= 0 ? 'N' : 'S'} · ${Math.abs(lon).toFixed(4)} ${lon >= 0 ? 'E' : 'W'}`;
+  return `${Math.abs(lat).toFixed(4)} ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)} ${lon >= 0 ? 'E' : 'W'}`;
 }
 
 /** What the heights and the photo are made of, in a few words per line. */
@@ -33,13 +33,15 @@ export function dataLines(m) {
 export function initInstruments({ S }) {
   const m = S.meta, crs = m.grid.crs, p = m.pilot;
   const [clat, clon] = m.center_wgs84 || toWGS((m.grid.min_e + m.grid.max_e) / 2, (m.grid.min_n + m.grid.max_n) / 2, crs);
-  $('topCoords').textContent = `${fmtLatLon(clat, clon)} · ${(S.W / 1000).toFixed(1)} × ${(S.H / 1000).toFixed(1)} km`;
+  // the top bar: the place's centre and size, side by side (separated by space, not by dots)
+  $('topCoords').innerHTML = [`${Math.abs(clat).toFixed(4)} ${clat >= 0 ? 'N' : 'S'}`, `${Math.abs(clon).toFixed(4)} ${clon >= 0 ? 'E' : 'W'}`,
+    `${(S.W / 1000).toFixed(1)} × ${(S.H / 1000).toFixed(1)} km`].map((t) => `<span>${t}</span>`).join('');
 
   // the pilot: local x / y are metres from the grid's south-west corner
   const e = m.grid.min_e + p.x, n = m.grid.min_n + p.y, [plat, plon] = toWGS(e, n, crs);
   // a pilot point inside a building's footprint stands on its roof (fpv3d/scene.py, pilot_position): say so
   $('iGround').textContent = `${groupDigits(p.street ?? p.ground ?? p.z)} m`;
-  $('iPilotDeg').textContent = fmtLatLon(plat, plon) + (p.on_roof_m ? ` · on a roof ${Math.round(p.on_roof_m)} m up` : '');
+  $('iPilotDeg').textContent = fmtLatLon(plat, plon) + (p.on_roof_m ? `, on a roof ${Math.round(p.on_roof_m)} m up` : '');
   $('iPilot').innerHTML = `<small>Pilot, ${gridName(crs)}</small><span>E ${groupDigits(e)}</span><span>N ${groupDigits(n)}</span>`;
   $('iData').innerHTML = dataLines(m).map(([k, v]) => `<span><small>${k}</small> ${v}</span>`).join('');
   const info = S.info || {};
@@ -57,14 +59,10 @@ export function initInstruments({ S }) {
   moveWide($('camHint')?.closest('p'), $('viewHint'));      // how to move the camera: a quiet line on the view
   unbracket(document.body);
 
-  // the top bar keeps the place and the camera; the rest (area, look, mode) is under its ··· menu
+  // the top bar keeps the place, the modes and the map style; the look and the version are in Settings, Look
   const sw = document.querySelector('#topbar .themeSw'), mode = document.querySelector('#topbar small.lite');
   if (sw) $('themeSlot').appendChild(sw);
   if (mode) $('modeSlot').appendChild(mode);
-  document.addEventListener('click', (ev) => { if (!$('topMenu').contains(ev.target)) $('topMenu').open = false; });
-  $('topMenu').addEventListener('keydown', (ev) => {   // Esc closes the menu and goes back to its ··· button
-    if (ev.key === 'Escape' && $('topMenu').open) { $('topMenu').open = false; $('topMenu').querySelector('summary').focus(); }
-  });
 
   // camera modes as buttons; the drop-down stays the one source of truth (the C key cycles it)
   const sel = $('camMode'), short = { orbit: 'Orbit', fly: 'Fly', chase: 'Follow', drone: 'Drone' };
@@ -100,7 +98,7 @@ export function initInstruments({ S }) {
 
   // the flight readout (hud.js) sits in the column on a wide screen, and floats over the view on a phone
   const hud = $('hud'), home = hud.parentNode, next = hud.nextSibling, wide = matchMedia(WIDE);
-  const place = () => (wide.matches ? $('iHud').appendChild(hud) : home.insertBefore(hud, next));
+  const place = () => (wide.matches ? $('rvHud').appendChild(hud) : home.insertBefore(hud, next));
   wide.addEventListener('change', place); place();
 
 }
@@ -109,14 +107,14 @@ export function initInstruments({ S }) {
 export function updateInstrSignal({ rangeTxt, linkName, agl, sight, usable, hiddenPct, cover }) {
   if (!$('iRange')) return;
   $('iRange').textContent = rangeTxt;
-  $('iMini').textContent = sight != null ? `${rangeTxt} · ${sight} %` : rangeTxt;
-  $('iRangeNote').textContent = `${linkName} · open sky`;
+  $('iMini').textContent = sight != null ? `${rangeTxt}, ${sight} %` : rangeTxt;
+  $('iRangeNote').textContent = `${linkName}, open sky`;
   if (sight != null) {
     // the figure only holds within the range: the label says so, and a small range is called out in the cell
     $('iSightLbl').textContent = `In sight within ${rangeTxt}`;
     $('iSight').textContent = `${sight} %`;
     $('iSightBar').style.width = `${sight}%`;
-    $('iSightNote').textContent = `drone ${agl} m above ground · usable signal on ${usable} %`;
+    $('iSightNote').textContent = `drone ${agl} m above ground, usable signal on ${usable} %`;
     const w = $('iSightWarn');
     if (w) {
       const small = cover != null && cover < 20;

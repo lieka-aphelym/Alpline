@@ -541,3 +541,32 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_scene_brief_for_the_places_page():
+    """What the places page and the launcher say about a built place: real flights only, the day of the last one (from
+    its name, else its file), its zones and how old they are, the video's reach and the part in sight at 30 m."""
+    import json
+    import tempfile
+    from fpv3d.locations import scene_brief
+    d = Path(tempfile.mkdtemp(prefix="alpline_brief_")) / "001_ridge"
+    (d / "tracks").mkdir(parents=True)
+    (d / "tracks" / "old.json").write_text("{}")
+    import os
+    import time
+    t = time.mktime((2026, 9, 1, 12, 0, 0, 0, 0, -1))
+    os.utime(d / "tracks" / "old.json", (t, t))              # a flight without a day in its name: its file's day
+    (d / "scene.json").write_text(json.dumps(dict(
+        generated="2026-11-25 10:23", primary_link=0, links=[dict(range_m=2063)], pilot=dict(ground=691.4),
+        los_layers=[dict(agl=10, blocked=.8), dict(agl=30, blocked=.7)], buildings=dict(count=80),
+        geozones=dict(count=3, fetched="2026-11-25 10:23", counts=dict(REQ_AUTHORISATION=1, CONDITIONAL=2)),
+        tracks=[dict(name="001_ridge_2026-11-29_vol3_live", file="tracks/a.json"),
+                dict(name="SEABISCUT_20261004_flight2", file="tracks/b.json"),
+                dict(name="001_ridge_sim_2026-11-30_1200", file="tracks/s.json"),
+                dict(name="old", file="tracks/old.json")])), encoding="utf-8")
+    b = scene_brief(d)
+    assert b["built"] == "2026-11-25 10:23" and b["flights"] == 3 and b["training"] == 1
+    assert b["last_flown"] == "2026-11-29", b                       # the newest of the days, the sim one left out
+    assert b["zones"] == 3 and b["zone_kinds"]["REQ_AUTHORISATION"] == 1 and b["zones_fetched"].startswith("2026-11-25")
+    assert b["range_m"] == 2063 and abs(b["seen30"] - .3) < 1e-9 and round(b["ground"]) == 691 and b["buildings"] == 80
+    assert scene_brief(d.parent / "nothing") is None
