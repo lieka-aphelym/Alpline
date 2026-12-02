@@ -81,7 +81,7 @@ class SettingsPage:
             h = tk.Label(left, text=help_, font=SANS, fg=FG2, bg=BG, anchor="nw", justify="left", wraplength=S(280))
             h.pack(fill="x")
             right = tk.Frame(r, bg=BG)
-            right.grid(row=0, column=1, sticky="nw", padx=(S(20), 0))
+            right.grid(row=0, column=1, sticky="new", padx=(S(20), 0))   # the whole width: the folder path needs it
             return right, h
 
         def seg(parent, items, cmd, store):
@@ -107,7 +107,7 @@ class SettingsPage:
         r, _ = row("Desktop", f"A shortcut that starts {APP_NAME}.")
         self.button(r, "[add a desktop shortcut]", self.make_shortcut).pack(anchor="w")
         r, _ = row("Your files", "Places, flights, maps and logs.")
-        self.data_lab = FitLabel(r, font=MONO, fg=FG, bg=BG)
+        self.data_lab = FitLabel(r, font=MONO, fg=FG, bg=BG, middle=True)
         self.data_lab.set(str(ROOT))
         self.data_lab.pack(fill="x")
         br = tk.Frame(r, bg=BG)
