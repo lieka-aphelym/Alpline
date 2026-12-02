@@ -1,4 +1,4 @@
-// fpv3d — the viewer's [battery] tab: what the pack did during the flight being replayed.
+// fpv3d — the viewer's battery card in Review: what the pack did during the flight being replayed.
 // Summary, tiles, sag vs current, which pack flew it (and a new pack), landing advice for that pack, and a chart
 // under the playback bar with the replay cursor (click it to jump there). The data: GET /api/battery/flight
 // (series at 0.1 s on the track's clock) and /api/battery/packs; analysis in fpv3d/battery.py.
@@ -53,7 +53,11 @@ export function initBattery({ S, $, seek, onChange }) {
     if (!st.fid) {
       $('batSummary').innerHTML = S.track ? 'This flight has no battery data. It comes from the blackbox (voltage and current are '
         + 'logged by default) or from radio logs with RxBt / Curr. Flights downloaded before this version: download them again.'
-        : 'Pick a flight in [flights] to see its battery.';
+        : 'Pick a flight in the list to see its battery.';
+      // the Pack menu says why it cannot be used instead of opening empty (polish list F5)
+      const sel = $('batPack');
+      sel.innerHTML = `<option value="">${S.track ? 'no battery data in this flight' : 'pick a flight first'}</option>`;
+      sel.disabled = true; sel.classList.remove('ask');
       box.classList.add('hidden');
       return;
     }
@@ -68,6 +72,7 @@ export function initBattery({ S, $, seek, onChange }) {
       + (sm.cells_unsure ? `<div class="warnTxt small">${esc(sm.cells_unsure)}</div>` : '');
     // which pack
     const sel = $('batPack');
+    sel.disabled = false;
     sel.innerHTML = `<option value="">${d.pack ? '(no pack)' : 'which pack was it? ▾'}</option>`
       + (st.packs?.packs || []).filter((p) => !p.retired || p.id === d.pack)
         .map((p) => `<option value="${esc(p.id)}" ${p.id === d.pack ? 'selected' : ''}>${esc(p.name)}, ${p.cells}S ${p.capacity} mAh ${p.chem_label}</option>`).join('')

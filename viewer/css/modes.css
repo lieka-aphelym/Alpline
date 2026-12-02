@@ -107,6 +107,8 @@ details.fold[open] { display: flex; flex-direction: column; gap: 10px; }
 .frow { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
 .frow > .lb { flex: 1; min-width: 0; }
 .hidden { display: none !important; }
+/* words for a keyboard, words for a finger (body.touchOnly is set by app.js when there is no mouse) */
+body.touchOnly kbd, body.touchOnly .keyOnly, body:not(.touchOnly) .onTouch { display: none !important; }
 
 /* ---------------------------------------------------------------- the top bar: place, modes, map style, settings */
 #topbar { height: var(--tb); padding: 0 0 0 18px !important; gap: 18px !important; border-bottom: 2px solid var(--t-rule) !important; }
@@ -271,8 +273,10 @@ body.field-on #flights, body.field-on #settings { display: none !important; }
 .tag[data-k="log"] { color: var(--t-fg2); }
 .flEmpty { padding: 16px; }
 .rvHead { display: flex; flex-direction: column; gap: 8px; }
-#rvMeta { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-#rvMeta .file { font: 500 var(--fs1) var(--mono); text-transform: none; letter-spacing: 0; color: var(--t-fg2); flex-basis: 100%; overflow-wrap: anywhere; }
+/* the flight's name as the list writes it (the owner's words, not shouted in capitals), then one grey line */
+#pbody #rvName { font-size: 20px !important; letter-spacing: .02em !important; text-transform: none; }
+#rvMeta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; color: var(--t-fg2); }
+#rvMeta .file { font: 500 var(--fs1) var(--mono); text-transform: none; letter-spacing: 0; color: var(--t-fg2); min-width: 0; overflow-wrap: anywhere; }
 #rvParts button { min-height: 48px !important; flex: 1; }
 .rvCells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--t-rule); border-left: 1px solid var(--t-rule); }
 .rvCells:empty { display: none; }
