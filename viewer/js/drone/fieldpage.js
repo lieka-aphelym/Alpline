@@ -53,8 +53,27 @@ export function createFieldPage({ $, S, onEnd, onConnect, onFollow, onBlackbox }
   <div id="fdBBBox" class="hidden" role="dialog" aria-label="Blackbox download">
     <div class="fdBBHead"><b class="fdSt">Blackbox</b><span class="fdDt" id="fdBBWhat"></span><button id="fdBBClose" aria-label="Close the blackbox box">[close]</button></div>
     <div id="fdBBLog" class="fdBBLog"></div>
-  </div>`;
+  </div>
+  <div id="fdView" role="group" aria-label="What the view shows"><button type="button" data-v="map">Map</button><button type="button" data-v="3d">3D</button></div>`;
   document.body.append(root);
+
+  // On a phone the field page hides the top bar, and with it the Map button: this switch over the view (design M1)
+  // presses the same styles as Settings, so the choice is kept everywhere. Map goes back to the last flat style used.
+  let lastFlat = 'A';
+  const syncView = () => {
+    const s = document.body.dataset.style;
+    if (s === 'A' || s === 'B') lastFlat = s;
+    root.querySelectorAll('#fdView button').forEach((b) => {
+      const on = (b.dataset.v === '3d') === (s === 'C');
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    });
+  };
+  $('fdView').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (b) document.querySelector(`#styleSeg button[data-v="${b.dataset.v === '3d' ? 'C' : lastFlat}"]`)?.click();
+  };
+  new MutationObserver(syncView).observe(document.body, { attributes: true, attributeFilter: ['data-style'] });
+  syncView();
 
   const st = { on: false, live: false, drone: null, devTimer: null, start: null, elsewhere: null };
   const set = (k, s, word, detail) => {
