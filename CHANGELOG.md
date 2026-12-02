@@ -2,7 +2,15 @@
 
 What changed in each release of Alpline. Newest first.
 
-## Unreleased
+## 1.4.0 (December 2026)
+
+What the first field test (29 November) asked for: three modes (Prepare, Fly, Review) instead of five tabs, a large
+field page for live flights on the computer and on the phone, calmer warnings in two kinds, flat maps that read in
+the sun, and a new places page; then a pass of finishing touches over every page and the launcher. No place needs a
+rebuild. After updating: a live flight saved some 650 m underground is fixed by adding its log again; the launcher's
+own map is gone (*Places* opens the places page), so its `cache/launcher/` folder can be deleted; a phone certificate
+made before November 2026 can be renewed on the Phone page. The field page on the phone was tried in an emulator
+only, not yet at the field.
 
 - **Blackbox downloads add every flight again.** The installed app stopped after the first flight of a file (a
   character in its own message could not be written), so the later flights of a session never showed up. A log that
