@@ -38,7 +38,7 @@ disconnecting* is ticked on that screen. While a flight is live, *[connect]* on 
   - clear: two bright rising notes
 
   The buttons under *Alerts* play each sound, to learn them before flying (the simulator warns too). Untick a sound to switch it off: that warning then stays silent, voice included, and only shows on screen. If a warning combines two sounds (no line of sight + climb), the other one still plays.
-- **No-fly zone age:** *[map] → No-fly zones* shows the date of the zone data, says *refresh before flying* when it is more than a week old, and **[refresh zones]** downloads the current FOCA zones for this location.
+- **No-fly zone age:** *1 Prepare → No-fly zones* shows the date of the zone data, says *refresh before flying* when it is more than a week old, and **Refresh zones** downloads the current FOCA zones for this location.
 - **Safety checks during a live flight:**
   - The warning sounds run on their own timer. If the Alpline page goes to the background, the voice says *"Alpline is in the background. Warnings may be late"*, and the panel reminds you afterwards: browsers slow down hidden pages, so keep Alpline in front. On the PC the screen is kept on while connected.
   - If the drone leaves the built area there is no shadow data under it: you get **OUTSIDE THE MAP** (turn-back sound) instead of a silent "all clear".

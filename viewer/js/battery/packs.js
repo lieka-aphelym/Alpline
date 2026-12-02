@@ -99,7 +99,7 @@ function renderFlights() {
   let list = st.filter === 'none' ? none : all;
   if (st.pack) list = list.filter((f) => f.pack === st.pack || (st.filter === 'none' && !f.pack));
   if (!list.length) {
-    $('flights').innerHTML = `<p class="muted">${st.o.flights.length ? 'No flight here.' : 'No flight with battery data yet. Download the blackbox (launcher → drone, or the viewer\'s flights tab): voltage and current are in it.'}</p>`;
+    $('flights').innerHTML = `<p class="muted">${st.o.flights.length ? 'No flight here.' : 'No flight with battery data yet. Download the blackbox (launcher → drone, or Blackbox (USB) in the viewer\'s 3 Review): voltage and current are in it.'}</p>`;
     return;
   }
   const rows = list.map((f) => {
