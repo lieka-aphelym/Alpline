@@ -100,7 +100,7 @@ def first_start_folder(root) -> bool:
 
 
 def leave(code=0):
-    """End the program once the window is closed. A download still running in the background (the map's tiles)
+    """End the program once the window is closed. A download still running in the background
     may be waiting to tell a window that no longer exists; Python would wait for it forever and the launcher
     would stay in the task manager. Everything is saved by then (Launcher.quit), files are written whole."""
     for f in (sys.stdout, sys.stderr):

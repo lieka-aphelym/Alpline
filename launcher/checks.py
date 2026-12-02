@@ -21,7 +21,7 @@ class ChecksPage:
     """Mixed into Launcher (launcher/app.py): methods only, they share its self."""
 
     # ------------------------------------------------------------ checks page
-    CHECK_GROUPS = (("basic", "Basics", "coordinates, flight logs, radio maths, telemetry, blackbox, map tiles"),
+    CHECK_GROUPS = (("basic", "Basics", "coordinates, flight logs, radio maths, telemetry, blackbox"),
                     ("server", "Server", "pages load, bad requests refused, one build at a time, cache, https"),
                     ("security", "Security", "other websites blocked, names shown as text, private files hidden, phone PIN"),
                     ("robust", "Robustness", "damaged logs, blackbox files, radio data and location files"),
@@ -31,7 +31,7 @@ class ChecksPage:
                     ("snapshots", "Signal model", "line of sight and range give the same results as before"),
                     ("performance", "Speed-ups", "compact terrain and compression give the same data"),
                     ("sim", "Training flight", "flight model: hover, battery, top speed, propwash, walls"),
-                    ("launcher", "Launcher", "USB detection, map groups and zoom"))
+                    ("launcher", "Launcher", "USB detection, the window and its pages"))
 
     CHECKS_INTRO = (f"{APP_NAME}'s own tests on this computer, in about 20 seconds. Your places and flights are not "
                     "touched: the tests work in a temporary folder with fake map services.")

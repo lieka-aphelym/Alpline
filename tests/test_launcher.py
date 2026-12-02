@@ -1,6 +1,6 @@
-"""The launcher: what it detects on USB, its map maths, and its window layout.   python -m pytest tests/test_launcher.py
+"""The launcher: what it detects on USB, and its window layout.   python -m pytest tests/test_launcher.py
 
-The USB and map parts need no screen. The layout check opens the real launcher window (in a separate Python, with a
+The USB part needs no screen. The layout check opens the real launcher window (in a separate Python, with a
 fresh data folder) and is skipped where there is no screen or no Tk (e.g. a server)."""
 import json
 import os
@@ -13,7 +13,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from fpv3d.devices import Watcher, classify, drone_text, is_usb  # noqa: E402
-from fpv3d.launcher_tiles import CH_BOX, group_points, in_wide, merc, tile_range, view_zoom, zoom_for_scale  # noqa: E402
 
 BF = dict(port="COM7", firmware="Betaflight 4.5.1", board="FLWO", flash_ready=True, flash_total=16 * 2 ** 20, flash_used=3 * 2 ** 20)
 
@@ -62,71 +61,6 @@ def test_drone_text():
     assert drone_text(dict(port="COM7", board="X", firmware="Y"))[1] == "blackbox on an SD card"
 
 
-# ------------------------------------------------------------ map maths
-def test_groups():
-    pts = [("a", (100, 100)), ("b", (110, 104)), ("c", (300, 300)), ("d", (115, 98))]
-    g = group_points(pts, 22)
-    assert sorted(len(x["m"]) for x in g) == [1, 3]
-    big = next(x for x in g if len(x["m"]) == 3)
-    assert abs(big["p"][0] - 108.3) < 0.1 and abs(big["p"][1] - 100.7) < 0.1
-    assert len(group_points(pts, 1)) == 4 and group_points([], 22) == []
-
-
-def test_zoom_for_scale():
-    assert zoom_for_scale(0.4) == 9 and zoom_for_scale(1.0) == 9               # overview is enough
-    assert zoom_for_scale(1.5) == 10 and zoom_for_scale(4) == 11
-    assert zoom_for_scale(100) == 13                                          # never past the deepest tiles
-
-
-def test_world_tiles():
-    """Outside Switzerland and its neighbours the map is the satellite picture: which tiles, at which zoom."""
-    assert view_zoom(0.4, True) == 9 and view_zoom(1.5, True) == 10 and view_zoom(100, True) == 13   # as before, inside
-    assert view_zoom(0.4, False) == 8 and view_zoom(0.01, False) == 3 and view_zoom(0.0001, False) == 2   # the world
-    assert view_zoom(4, False) == 11                                          # zoomed in abroad: the same detail
-    bern = [int(v // 256) for v in merc(7.4474, 46.948, 12)]
-    innsbruck = [int(v // 256) for v in merc(11.39, 47.26, 12)]               # just inside the overview's east edge
-    tokyo = [int(v // 256) for v in merc(139.7, 35.6, 12)]
-    assert in_wide(12, *bern) and in_wide(12, *innsbruck) and not in_wide(12, *tokyo)
-    assert not in_wide(3, 4, 2)                                               # a tile bigger than the overview: satellite
-    # zoomed far out the whole world is satellite, Switzerland included: no tile below zoom 8 is a map tile,
-    # while at zoom 8 the ones over Switzerland still are
-    assert not any(in_wide(z, x, y) for z in range(2, 8) for x in range(2 ** z) for y in range(2 ** z))
-    assert in_wide(8, *[int(v // 256) for v in merc(8.2, 46.8, 8)])
-    assert not in_wide(9, *[int(v // 256) for v in merc(11.95, 47.0, 9)])     # past the east edge
-
-
-def test_border_mask_is_filled(tmp=None):
-    """swisstopo's border layer only draws the outline at the overview's zoom: the launcher fills it, so the map shows
-    inside Switzerland and the satellite picture around it. A fake ring around Bern stands for the border."""
-    import tempfile
-    from pathlib import Path
-    from PIL import Image, ImageDraw
-    from fpv3d import launcher_tiles as lt
-    cx, cy = merc(7.4474, 46.948, lt.ZOV)
-
-    def fake(key, z, x, y, timeout=10):
-        t = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-        ImageDraw.Draw(t).ellipse([cx - 300 - x * 256, cy - 200 - y * 256, cx + 300 - x * 256, cy + 200 - y * 256],
-                                  outline=(255, 0, 0, 255), width=2)
-        return t
-    old, lt.fetch = lt.fetch, fake
-    try:
-        m = lt.Tiles(Path(tmp or tempfile.mkdtemp())).overview_mask(workers=2)
-    finally:
-        lt.fetch = old
-    gx0, gy0 = merc(lt.WIDE[0], lt.WIDE[3], lt.ZOV)
-    at = lambda lat, lon: m.getpixel(tuple(int(v - o) for v, o in zip(merc(lon, lat, lt.ZOV), (gx0, gy0))))  # noqa: E731
-    assert at(46.948, 7.4474) == 255 and at(48.14, 11.58) == 0 and at(45.46, 9.19) == 0    # Bern in, Munich and Milan out
-    assert m.size == (round(merc(lt.WIDE[2], 0, lt.ZOV)[0] - gx0), round(merc(0, lt.WIDE[1], lt.ZOV)[1] - gy0))
-
-
-def test_tiles_cover_switzerland():
-    x0, y0, x1, y1 = tile_range(CH_BOX, 9)
-    assert (x1 - x0 + 1) * (y1 - y0 + 1) < 80                                 # overview stays a small download
-    gx, gy = merc(7.4474, 46.948, 9)                                          # Bern is inside
-    assert x0 <= gx // 256 <= x1 and y0 <= gy // 256 <= y1
-
-
 # ------------------------------------------------------------ the window (real Tk)
 LAYOUT = r"""
 import json, os, runpy, sys, tkinter as tk
@@ -136,32 +70,28 @@ try:
     root = tk.Tk(); g["paths"].ensure_data()
     app = g["Launcher"](root)
     app.start_device_watch = lambda: None
-    root.geometry("980x600+0+0"); app.show_page("map")
+    opened = []
+    app.open = lambda path, *a, **k: opened.append(path)     # no browser window during a test
+    root.geometry("980x600+0+0"); app.show_page("home")
     def check():
         # an error in here must end the window: Tk would only print it and keep waiting (a 120 s time-out)
         try:
             root.update()
             W0, H0 = root.winfo_width(), root.winfo_height()
-            m = app.map
-            cw, ch = m.cv.winfo_width(), m.cv.winfo_height()
-            boxes = {}
-            for name, w in (("list", m.listp), ("bar", m.bar), ("zoom", m.zbox)):
-                boxes[name] = (w.winfo_x(), w.winfo_y(), w.winfo_x() + w.winfo_width(), w.winfo_y() + w.winfo_height())
-            out["inside"] = all(0 <= b[0] and 0 <= b[1] and b[2] <= cw and b[3] <= ch for b in boxes.values())
-            ov = lambda a, b: a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
-            out["overlap"] = [f"{a}/{b}" for a in boxes for b in boxes if a < b and ov(boxes[a], boxes[b])]
             # things that change must not change the window's size
             app.say("a very long message " * 20, "bad")
             app.server_pill.set("server full :8000 → lite and much more text", "#3ddc84")
-            app.map.card.title.set("001  " + "A VERY LONG LOCATION NAME " * 6)
-            app.map.info.set("hover text " * 30)
             app._devices_changed({"COM7": dict(kind="drone", port="COM7", board="FLWO", firmware="Betaflight 4.5.1 " * 4,
                                                flash_total=2 ** 24, flash_used=2 ** 20)})
-            for p in ("home", "drone", "phone", "disk", "settings", "map"):
+            for p in ("home", "drone", "phone", "disk", "settings", "checks"):
                 app.show_page(p); root.update()
             out["size_kept"] = (root.winfo_width(), root.winfo_height()) == (W0, H0)
-            app.select(None); root.update()
-            out["callout_hidden_when_none"] = not m.card.frame.winfo_ismapped()
+            # PLACES opens the places page and leaves the window on the page it was on
+            app.show_page("map"); root.update()
+            out["places_opens_the_page"] = opened == ["/viewer/map.html"] and app.cfg.get("page") == "checks"
+            out["places_known"] = [l["name"] for l in app.map.locs] == ["001_loc", "002_loc", "003_loc"]
+            app.select("002_loc"); root.update()
+            out["chosen"] = app.map.current()["name"] == "002_loc" and app.cfg.get("selected") == "002_loc"
         except Exception as ex:
             import traceback
             out["error"] = repr(ex) + " " + traceback.format_exc()[-600:]
@@ -173,7 +103,7 @@ except Exception as ex:
     out["error"] = repr(ex)
 print("RESULT " + json.dumps(out))
 from launcher.main import leave
-leave()           # as the launcher does after its window closed: the map download may still be running
+leave()           # as the launcher does after its window closed
 """
 
 
@@ -216,10 +146,9 @@ def _layout_check(look):
     assert line, f"no result:\n{r.stdout[-800:]}\n{r.stderr[-800:]}"
     res = json.loads(line[7:])
     assert "error" not in res, res
-    assert res["inside"], "a floating panel sticks out of the map at the smallest window size"
-    assert not res["overlap"], f"panels overlap at the smallest size: {res['overlap']}"
     assert res["size_kept"], "long texts or messages changed the window's size"
-    assert res["callout_hidden_when_none"]
+    assert res["places_opens_the_page"], "PLACES must open the places page and keep the window's page"
+    assert res["places_known"] and res["chosen"], res
 
 
 if __name__ == "__main__":
