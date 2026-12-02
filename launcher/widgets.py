@@ -160,11 +160,15 @@ class Tip:
 
 
 class FitLabel(tk.Label):
-    """A label that never makes the window grow: it takes the width the layout gives it and cuts its text with '…'
-    (the whole text is in the tooltip)."""
-    def __init__(self, parent, text="", **kw):
+    """A label that never makes the window wider: it takes the width the layout gives it and cuts its text with '…'
+    (the whole text is in the tooltip). lines=N lets a sentence run onto N lines first; middle=True cuts a path in
+    its middle, so its start and the folder's own name stay (polish list F10: a cut sentence read as a fault)."""
+    def __init__(self, parent, text="", lines=1, middle=False, **kw):
         kw.setdefault("anchor", "w")
+        if lines > 1:
+            kw.setdefault("justify", "left")
         super().__init__(parent, width=1, **kw)
+        self.lines, self.middle = lines, middle
         self.full = ""
         self._font = tkfont.Font(font=self.cget("font"))
         Tip(self, lambda: self.full if self.cget("text") != self.full else "")
@@ -182,12 +186,43 @@ class FitLabel(tk.Label):
     def _fit(self):
         w = self.winfo_width() - 2 * int(self.cget("padx") or 0) - 4
         t = self.full
-        if w > 8 and self._font.measure(t) > w:
-            while t and self._font.measure(t + "…") > w:
-                t = t[:-1]
-            t = t.rstrip() + "…"
+        if w > 8:
+            t = self._wrap(t, w) if self.lines > 1 else self._cut(t, w)
         if self.cget("text") != t:
             super().configure(text=t)
+
+    def _cut(self, t, w):
+        m = self._font.measure
+        if m(t) <= w:
+            return t
+        if self.middle:
+            a, b = t[:len(t) // 2], t[len(t) // 2:]
+            while (a or b) and m(a + "…" + b) > w:
+                if len(a) >= len(b):
+                    a = a[:-1]
+                else:
+                    b = b[1:]
+            return a + "…" + b
+        while t and m(t + "…") > w:
+            t = t[:-1]
+        return t.rstrip() + "…"
+
+    def _wrap(self, t, w):
+        """Whole words on up to `lines` lines; what is still left is cut at the end of the last one."""
+        out, line = [], ""
+        words = t.split(" ")
+        for i, word in enumerate(words):
+            test = f"{line} {word}" if line else word
+            if self._font.measure(test) <= w or not line:
+                line = test
+                continue
+            out.append(line)
+            line = word
+            if len(out) == self.lines - 1:          # the last line takes the rest, cut if need be
+                line = " ".join(words[i:])
+                break
+        out.append(line)
+        return "\n".join(self._cut(x, w) for x in out)
 
 
 # the pages: key, label, tooltip (in this order in the header or the key bar, F1 to F7: chrome.py)
