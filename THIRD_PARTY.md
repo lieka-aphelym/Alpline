@@ -7,7 +7,7 @@ It uses the work of others, listed here with their licences.
 
 | What | Licence | Where the text is |
 | --- | --- | --- |
-| [three.js](https://threejs.org) (`three.core.js`, `three.module.js`, `OrbitControls.js`) | MIT | `viewer/vendor/THREE_LICENSE` |
+| [three.js](https://threejs.org) r186 (`three.core.js`, `three.module.js`: minified by jsDelivr with Terser from `three@0.186.0/build`, licence header kept; `OrbitControls.js`) | MIT | `viewer/vendor/THREE_LICENSE` |
 | [Leaflet](https://leafletjs.com) | BSD 2-Clause | `viewer/vendor/leaflet/LICENSE` |
 | [Inter](https://rsms.me/inter/) (variable, Latin subset, from Fontsource) | SIL Open Font License 1.1 | `viewer/vendor/fonts/OFL-Inter.txt` |
 | [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (variable, Latin subset, from Fontsource) | SIL Open Font License 1.1 | `viewer/vendor/fonts/OFL-JetBrainsMono.txt` |

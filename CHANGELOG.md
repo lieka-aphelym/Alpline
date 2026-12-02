@@ -34,6 +34,8 @@ What changed in each release of Alpline. Newest first.
   (flights without a battery pack, zones to refresh). The terminal look draws the place as amber contour lines of its
   bare ground with the video's reach, instead of a blurred block picture. The launcher takes the colours of the
   viewer, its "Map" page is now **Places**, and no "·" separates words any more.
+- **A lighter 3D page**: three.js is minified, 810 KB instead of 2.1 MB (about 195 KB compressed), which counts on a
+  phone over Wi-Fi. The same version (r186).
 - **Settings, Video and control link: the radio values are open.** They showed as a folded 11-pixel "RADIO VALUES"
   row; the section's own title already says what they are. The version badge in Settings, Look (*FULL* or *LITE*)
   is at the size of the page's text.

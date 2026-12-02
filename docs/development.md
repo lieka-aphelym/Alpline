@@ -77,7 +77,7 @@ viewer/           the pages (index = 3D viewer, map, packs, share, offline), sw.
   js/view/          the 3D viewer: app.js (scene, loading, playback), trackmath.js (speed, times),
                     colouring.js (path colours), terrain_shaders.js, camera, markers, links, video
   js/battery/ js/drone/ js/sim/ js/map/   one folder per topic
-  brand/ vendor/    logo and icons; three.js and leaflet (works offline)
+  brand/ vendor/    logo and icons; three.js (minified) and leaflet (works offline)
 tests/  tools/  docs/  packaging/
 data/             your files (never in git)
 ```
