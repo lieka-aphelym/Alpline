@@ -36,6 +36,12 @@ What changed in each release of Alpline. Newest first.
   viewer, its "Map" page is now **Places**, and no "·" separates words any more.
 - **A lighter 3D page**: three.js is minified, 810 KB instead of 2.1 MB (about 195 KB compressed), which counts on a
   phone over Wi-Fi. The same version (r186).
+- **Settings, Video and control link: the radio values are open.** They showed as a folded 11-pixel "RADIO VALUES"
+  row; the section's own title already says what they are. The version badge in Settings, Look (*FULL* or *LITE*)
+  is at the size of the page's text.
+- **Review: "Time in sight 98 %"** on one line, where "100 % of the time" took two in its cell.
+- **Old tab names gone** from the packs page's hint and the docs: *3 Review*, *1 Prepare* and the Settings sections
+  instead of *[flights]* and *[map]*.
 - **Whole sentences in the launcher.** The radio's hint and the packs' summary on the Drone page run onto two or
   three lines instead of stopping mid-word; the folder in Settings is cut in its middle, so its start and its own
   name stay, and it takes the whole width of its column.

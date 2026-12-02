@@ -872,7 +872,8 @@ function initUI() {
   S.flist.render();
   $('trkDelOk').onclick = () => S.flist.remove(async () => { rememberFlight(''); await refreshTracks(); $('trackPick').value = ''; clearTrack(); });
   $('goFly').onclick = () => S.modes.show('fly');
-  keepIn($('linkEdit'), '#lnkAdv', $('lnkAdvSlot'));            // the exact radio values live in Settings
+  keepIn($('linkEdit'), '#lnkAdv', $('lnkAdvSlot'));            // the exact radio values live in Settings, always open
+  if ($('lnkAdv')) $('lnkAdv').open = true;
   moveWide($('flightsSec'), $('flights'));                        // the flight list: left of the view on a wide screen
   $('tlLegend').innerHTML = [['ok', 'in sight'], ['hidden', 'hidden by terrain'], ['lost', 'signal lost']]
     .map(([k, t]) => `<span style="--c:${COL.STATE[k]}">${t}</span>`).join('');

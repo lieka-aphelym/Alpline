@@ -1,4 +1,4 @@
-// fpv3d — [live] tab: telemetry from the radio (EdgeTX USB "Telemetry mirror", CRSF) on the 3D map,
+// fpv3d — the live flight (2 Fly): telemetry from the radio (EdgeTX USB "Telemetry mirror", CRSF) on the 3D map,
 // warnings for the pilot, and the last known position + likely impact zone when the link is lost.
 import { fmtDist } from '../core/format.js';
 import * as THREE from 'three';
