@@ -560,25 +560,6 @@ def test_surroundings_are_sewn_to_the_area():
     assert np.isfinite(h).all()
 
 
-def test_launcher_tile_style():
-    """Launcher map tiles: dark, dimmed outside Switzerland, zones become an outline + hatch; tile keys around a point."""
-    try:
-        from PIL import Image, ImageDraw
-    except ImportError:
-        print("  (Pillow not installed: skipped)")
-        return
-    from fpv3d.launcher_tiles import Tiles, style
-    base = Image.new("RGBA", (256, 256), (240, 240, 240, 255))
-    mask = Image.new("RGBA", (256, 256), (0, 0, 0, 0)); ImageDraw.Draw(mask).rectangle((0, 0, 127, 255), fill=(255, 0, 0, 255))
-    zones = Image.new("RGBA", (256, 256), (0, 0, 0, 0)); ImageDraw.Draw(zones).ellipse((60, 60, 200, 200), fill=(230, 80, 80, 150))
-    rgb, zo = style(base, None, mask, zones)
-    assert rgb.size == (256, 256) and max(rgb.getpixel((20, 128))) < 80              # paper turned dark
-    assert sum(rgb.getpixel((20, 128))) > sum(rgb.getpixel((236, 128)))             # outside Switzerland dimmer
-    assert zo.getpixel((60, 130))[3] > 150 and zo.getpixel((5, 5))[3] == 0           # outline at the zone's edge only
-    keys = Tiles(Path("/nonexistent")).around([(46.55, 7.02)], km=10)
-    assert {k[0] for k in keys} == {10, 11, 12, 13} and 20 < len(keys) < 200, len(keys)
-
-
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
@@ -613,3 +594,24 @@ def test_scene_brief_for_the_places_page():
     assert b["zones"] == 3 and b["zone_kinds"]["REQ_AUTHORISATION"] == 1 and b["zones_fetched"].startswith("2026-11-25")
     assert b["range_m"] == 2063 and abs(b["seen30"] - .3) < 1e-9 and round(b["ground"]) == 691 and b["buildings"] == 80
     assert scene_brief(d.parent / "nothing") is None
+
+
+def test_zone_count_is_the_viewers():
+    """The launcher and the places page count a place's zones as the viewer does: the zones that apply today, from the
+    scene's own zone file (scene.json's summary can be older). Found 1 Dec 2026: "1 to ask" against "7 need permission"."""
+    import json
+    import tempfile
+    from fpv3d.locations import scene_brief
+    d = Path(tempfile.mkdtemp(prefix="alpline_zones_")) / "001_zones"
+    d.mkdir(parents=True)
+    zones = [dict(restriction="REQ_AUTHORISATION", permanent=True),
+             dict(restriction="REQ_AUTHORISATION", permanent=False, start="2020-01-01T00:00:00Z", end="2099-01-01T00:00:00Z"),
+             dict(restriction="PROHIBITED", permanent=False, start="2020-01-01T00:00:00Z", end="2020-02-01T00:00:00Z"),
+             dict(restriction="CONDITIONAL", permanent=False, start="2099-01-01T00:00:00Z")]
+    (d / "geozones.json").write_text(json.dumps(dict(zones=zones)))
+    (d / "scene.json").write_text(json.dumps(dict(geozones=dict(file="geozones.json", count=4, counts={"REQ_AUTHORISATION": 1}))))
+    b = scene_brief(d)
+    assert b["zones"] == 2 and b["zone_kinds"] == {"REQ_AUTHORISATION": 2}, b
+    (d / "geozones.json").unlink()                       # no file: the summary is all there is
+    b = scene_brief(d)
+    assert b["zones"] == 4 and b["zone_kinds"] == {"REQ_AUTHORISATION": 1}

@@ -158,7 +158,7 @@ class FitLabel(tk.Label):
 
 # the pages: key, label, tooltip (in this order in the header or the key bar, F1 to F7: chrome.py)
 PAGES = (("home", "home", "The chosen place, big: fly it in 3D (F1)"),
-         ("map", "places", "Your places on the map"),
+         ("map", "places", "Your places, on the places page (opens in its window)"),
          ("drone", "drone", "Drone and radio on USB: download the blackbox, start a live flight"),
          ("phone", "phone", f"Open {APP_NAME} on your phone (same Wi-Fi or the phone's hotspot)"),
          ("checks", "checks", f"Run {APP_NAME}'s own tests on this computer"),

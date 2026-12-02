@@ -22,7 +22,7 @@ function render() {
 function renderPacks() {
   const o = st.o, box = $('packs');
   if (!o.packs.length) {
-    box.innerHTML = '<p class="muted">No pack yet. Add your packs with <b>[+ new pack]</b>, or pick “+ new pack” on a flight below.</p>';
+    box.innerHTML = '<p class="muted">No pack yet. Add your packs with <b>+ New pack</b>, or pick “+ new pack” on a flight below.</p>';
     return;
   }
   const rows = o.packs.map((p) => {
@@ -35,7 +35,7 @@ function renderPacks() {
       <td class="num hideS">${p.mah_per_min ? `${p.mah_per_min}/min` : '–'}</td>
       <td class="num">${p.landing_min ? `${p.landing_mah} mAh ≈ ${p.landing_min} min` : `${p.landing_mah} mAh`}</td>
       <td class="flag">${p.flags.map(esc).join('<br>')}</td>
-      <td><button class="small" data-edit="${esc(p.id)}">[edit]</button></td></tr>`;
+      <td><button class="small" data-edit="${esc(p.id)}">Edit</button></td></tr>`;
   }).join('');
   box.innerHTML = `<div class="wrap"><table class="pk"><tr><th>pack</th><th>type</th><th>flights</th><th>mΩ/cell</th><th>trend</th>
     <th class="hideS">sag @100 A</th><th class="hideS">use</th><th>land at (80 %)</th><th></th><th></th></tr>${rows}</table></div>`;
@@ -69,7 +69,7 @@ function renderNotes(p) {
   $('dNotes').innerHTML = p.notes.length ? `<table class="pk notes">${p.notes.map((n) => `<tr class="lvl-${esc(n.level)}">
       <td>${esc(n.when)}</td><td><b>${esc(n.label)}</b>${n.level === 'retire' ? ' <span class="flag">retire it</span>' : ''}</td>
       <td class="txt">${esc(n.text || '')}${n.flight && fl(n.flight) ? ` <span class="muted">(flight ${esc(fl(n.flight).when || n.flight)})</span>` : ''}</td>
-      <td><button class="small" data-delnote="${esc(n.id)}" title="Delete this note (on this computer)">[x]</button></td></tr>`).join('')}</table>`
+      <td><button class="small" data-delnote="${esc(n.id)}" title="Delete this note (on this computer)" aria-label="Delete this note">×</button></td></tr>`).join('')}</table>`
     : '<p class="muted small">No note yet. Write down crashes, puffing, a damaged lead or plug: they explain a jump in resistance, and a swollen pack is flagged to retire.</p>';
   $('dNotes').querySelectorAll('[data-delnote]').forEach((b) => b.addEventListener('click', async () => {
     try { await post('/api/battery/delete-note', { id: b.dataset.delnote }); await load(); }
@@ -95,7 +95,7 @@ function packOptions(sel) {
 function renderFlights() {
   const all = [...st.o.flights].reverse();                            // newest first
   const none = all.filter((f) => !f.pack);
-  document.querySelector('[data-f="none"]').textContent = `[without a pack (${none.length})]`;
+  document.querySelector('[data-f="none"]').textContent = `Without a pack (${none.length})`;
   let list = st.filter === 'none' ? none : all;
   if (st.pack) list = list.filter((f) => f.pack === st.pack || (st.filter === 'none' && !f.pack));
   if (!list.length) {

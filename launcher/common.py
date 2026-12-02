@@ -137,7 +137,7 @@ def open_file(f):
 
 def place_title(l) -> str:
     """A place's words without its number: a title that repeats the file name ('001_AMC') reads 'AMC'. Used by the
-    home page and the map page, so a place reads the same everywhere."""
+    home page and the other pages, so a place reads the same everywhere."""
     num, rest = split_name(l["name"])
     t = (l.get("title") or rest).strip()
     if num and t.lower().startswith(num + "_"):
