@@ -65,8 +65,9 @@ Viewer code: `app.js` (scene, replay, panel), `hud.js` (info box), `links.js` (r
 fpv3d/            the Python side: building scenes, the server, logs, battery, radio maths
 launcher.pyw      starts the launcher window (and is Alpline.exe in the installed app)
 launcher/         the launcher, one file per page
-  app.py            the window and what the pages share (header, rail, selecting a location, keys)
-  map: mapview.py   drone.py   phone.py   checks.py   files.py   settings.py
+  app.py            the window and what the pages share (header, states, the chosen place, keys)
+  home.py   places.py (the places and the chosen one; PLACES opens viewer/map.html)
+  drone.py   phone.py   checks.py   files.py   settings.py
   server.py         starting / stopping the local server, opening Alpline windows
   widgets.py        buttons, tooltips, pills, the logo animation;  style.py  colours, fonts, scaling
   common.py         paths, settings, small helpers;  main.py  start-up

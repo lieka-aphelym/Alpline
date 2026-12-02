@@ -70,21 +70,12 @@ Double-click **`Alpline.bat`** in the project folder (or start the installed app
   left to do (flights without a battery pack, zones to refresh). In the terminal look the places are a table with the
   day each was last flown, the selected one is drawn as amber contour lines of its bare ground (the pilot at **X**, the
   video's reach dotted), and its numbers are plain lines.
-  **↑ ↓** (and **← →** in the game look) choose, **1**, **2**, **3** (or **Enter**) open it in that mode, **M** shows it
-  on the map, **N** makes a new place.
-- **places:** a dark map of Switzerland and its neighbours (swisstopo's grey map), with relief shading inside Switzerland,
-  everything outside the border dimmed, and the FOCA drone zones as red outlines (tick box to hide them). Drag to
-  move, mouse wheel or *+ / −* to zoom, *fit* frames all your locations (it opens that way), *CH* shows the whole
-  country. Zooming in loads sharper map tiles, down to towns, roads and rivers (about 13 m per pixel); the overview
-  shows while they load. Locations are dots (yellow = built, grey ring = not built); nearby ones merge into a numbered
-  group (click it to zoom in). Names appear next to the dots once you zoom in. Click = select, double-click = open;
-  a click on an empty spot, *×* on the callout or **Esc** selects nothing (the plain map).
-  The selected location's details sit in a callout next to its dot (size, terrain, build date, flights, *[open in 3d]*
-  or *[build on the map]*, *[fly]*), with its real area drawn dashed. The **locations list** floats top left (filter
-  box, real / sim logs, *[–]* folds it); the map's date and *[update map]* are bottom left. Everything you have seen is
-  kept in `cache/launcher/` and shows offline; *[update map]* downloads the map again (latest zones) and the detailed
-  tiles about 10 km around each location, so the map is sharp at the field without internet (new locations get theirs
-  automatically when online).
+  **↑ ↓** (and **← →** in the game look) choose, **1**, **2**, **3** (or **Enter**) open it in that mode, **M** opens
+  the places page, **N** makes a new place.
+- **places** (**F2**, or **Ctrl+F**) opens the places page in its window: the table of your places on a dark map with
+  the drone zones, the search, and a new place in three steps. The launcher had its own map of Switzerland until
+  December 2026; it did the same with other columns and words, so there is now one map. The old `cache/launcher/`
+  folder is no longer used and can be deleted.
 - **drone:** finds a Betaflight drone and the radio on USB by itself (a dot by its tab, a * after its key). After a download it asks
   which battery pack you flew; *[battery packs]* opens the packs page (see [Battery analysis](docs/battery.md)). *[download blackbox]*
   copies the drone's log and adds its flights (see *Blackbox from the drone* below); *[live flight in 3d]* opens the
