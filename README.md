@@ -57,7 +57,7 @@ Alpline/
 Double-click **`Alpline.bat`** in the project folder (or start the installed app). The pages are tabs along the top
 (game look) or a bar of function keys along the bottom (terminal look), with the same status and buttons on every page:
 
-- **States**, under the pages: the server (*running full*, or *off*, with *[stop]*), the internet, a drone or a
+- **States**, under the pages: the server (*running*, or *off*, with *[stop]*; *lite quality* when Lite is on), the internet, a drone or a
   radio on USB, the phone, and the last backup; a filled square when all is well. Opening something starts the local
   server; closing the window stops it.
 - **Two looks** (*settings → look*, the launcher restarts in the new one): **game**, the places as pictures, and

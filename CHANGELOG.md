@@ -34,6 +34,13 @@ What changed in each release of Alpline. Newest first.
   (flights without a battery pack, zones to refresh). The terminal look draws the place as amber contour lines of its
   bare ground with the video's reach, instead of a blurred block picture. The launcher takes the colours of the
   viewer, its "Map" page is now **Places**, and no "·" separates words any more.
+- **Whole sentences in the launcher.** The radio's hint and the packs' summary on the Drone page run onto two or
+  three lines instead of stopping mid-word; the folder in Settings is cut in its middle, so its start and its own
+  name stay, and it takes the whole width of its column.
+- **The home page says when places are hidden.** When not all fit in the strip, a tile on that side says how many
+  ("› 7 more") and brings the next one in.
+- **The Server state says "off" or "running"**, and names the quality only when it is *lite* ("running, lite
+  quality"); "off (full)" needed its tooltip.
 - **Map or 3D on the phone's field page.** A *Map / 3D* switch over the view, upright and on its side: the field
   page hides the top bar, and with it the map button. *Map* goes back to the last flat style used.
 - **The launcher's Files page in the dark look**: its blocks are steps of the near-black green of the pages, so the
