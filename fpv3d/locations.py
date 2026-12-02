@@ -182,6 +182,45 @@ def write_location(name: str, title: str, center, pilot=None, half_size_m=2500, 
 DATE_IN_NAME = re.compile(r"(20\d\d)-?([01]\d)-?([0-3]\d)")
 
 
+def zone_active(z: dict, now=None) -> bool:
+    """A drone zone that applies today: permanent, or today inside its start / end (the viewer's isActive, geozones.js)."""
+    import datetime as dt
+    if z.get("permanent"):
+        return True
+    now = now or dt.datetime.now(dt.timezone.utc)
+    for key, after in (("start", False), ("end", True)):
+        v = z.get(key)
+        if not v:
+            continue
+        try:
+            t = dt.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=dt.timezone.utc)
+        if (now > t) if after else (now < t):
+            return False
+    return True
+
+
+def active_zones(scene_dir: Path, meta_zones: dict, now=None):
+    """(how many zones apply today, how many of each kind), counted from the scene's own zone file as the viewer counts
+    them, so the launcher, the places page and the viewer say the same number. Falls back to scene.json's summary when
+    the file can't be read; (None, {}) for a scene without zones."""
+    import json
+    if not meta_zones:
+        return None, {}
+    try:
+        zs = json.loads((scene_dir / meta_zones.get("file", "geozones.json")).read_text(encoding="utf-8")).get("zones") or []
+    except (OSError, ValueError, AttributeError):
+        return meta_zones.get("count"), meta_zones.get("counts") or {}
+    kinds = {}
+    for z in zs:
+        if zone_active(z, now):
+            kinds[z.get("restriction")] = kinds.get(z.get("restriction"), 0) + 1
+    return sum(kinds.values()), kinds
+
+
 def scene_brief(scene_dir: Path) -> Optional[dict]:
     """What the places page and the launcher say about a built place, from its scene.json: when it was built, its real
     flights (training flights apart) and the day of the last one, its drone zones (how many, of which kind, how old the
@@ -206,11 +245,12 @@ def scene_brief(scene_dir: Path) -> Optional[dict]:
             except OSError:
                 pass
     z = m.get("geozones") or {}
+    zones, kinds = active_zones(scene_dir, z)
     links = m.get("links") or [{}]
     link = links[min(int(m.get("primary_link") or 0), len(links) - 1)]
     seen = next((1 - l["blocked"] for l in m.get("los_layers") or [] if l.get("agl") == 30 and "blocked" in l), None)
     return dict(built=m.get("generated"), flights=len(real), training=len(tracks) - len(real), last_flown=max(days, default=None),
-                zones=z.get("count"), zone_kinds=z.get("counts") or {}, zones_fetched=z.get("fetched"),
+                zones=zones, zone_kinds=kinds, zones_fetched=z.get("fetched"),
                 range_m=link.get("range_m"), seen30=seen, ground=(m.get("pilot") or {}).get("ground"),
                 buildings=(m.get("buildings") or {}).get("count"))
 

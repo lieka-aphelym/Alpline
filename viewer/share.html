@@ -3,36 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#07090c">
+<meta name="theme-color" content="#070907">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="brand/icon-192.png">
 <title>Alpline on your phone</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/pages.css">
 <script src="/api/mode.js"></script>
 <script src="js/core/theme.js"></script>
 <script src="vendor/qrcode.js"></script>
 <style>
-  body { overflow: auto; background: var(--t-bg); color: var(--t-fg); font-family: system-ui, "Segoe UI", sans-serif; }
-  main { max-width: 760px; margin: 32px auto; padding: 0 16px; }
-  h1 { font: 700 22px var(--mono); letter-spacing: .5px; margin: 0 0 4px; }
-  h1 svg.logo { width: 34px; height: 34px; }
-  h1 small { font: 400 12px var(--mono); color: var(--t-fg2); }
-  .lbl { font: 700 11px var(--mono); letter-spacing: 1px; text-transform: uppercase; display: flex; gap: 8px; align-items: center; margin: 22px 0 10px; }
-  .lbl::after { content: ''; flex: 1; height: 1px; background: var(--t-rule); }
+  .shareDrone { display: flex; gap: 14px; align-items: center; color: var(--t-fg2); margin: 10px 0 0; }
   .grid { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
   .qr { background: #fff; padding: 14px; border: 1px solid var(--t-rule2); line-height: 0; }
   .qr svg { width: 260px; height: 260px; }
   .url { font: 700 18px var(--mono); color: var(--t-acc); word-break: break-all; }
   .alt { font: 13px var(--mono); color: var(--t-fg2); margin-top: 6px; }
+  .grid .lbl { margin-top: 0; }
   ol { padding-left: 18px; line-height: 1.6; } li { margin-bottom: 4px; }
   .off { border-left: 3px solid var(--t-acc); background: var(--t-bg2); padding: 10px 12px; }
-  code { padding: 0 4px; }
 </style>
 </head>
-<body>
-<main>
-  <h1 data-logo style="display:flex;align-items:center;gap:10px">ALPLINE <small>open on your phone</small></h1>
+<body class="subpage">
+<header id="topbar">
+  <h1 title="Alpline">Alpline <small>on your phone</small></h1>
+  <span class="grow"></span>
+  <nav id="modes" aria-label="Pages">
+    <a class="mode" href="map.html" title="Your places"><span class="k">0</span><span class="w">Places</span></a>
+    <a class="mode" href="index.html?mode=prepare" title="Can I fly here? Video reach, no-fly zones, my setup"><span class="k">1</span><span class="w">Prepare</span></a>
+    <a class="mode" href="index.html?mode=fly" title="The field page: radio, recording, GPS, battery, warnings"><span class="k">2</span><span class="w">Fly</span></a>
+    <a class="mode" href="index.html?mode=review" title="Your flights: replay, readouts, pack"><span class="k">3</span><span class="w">Review</span></a>
+  </nav>
+  <span class="grow"></span>
+</header>
+<main class="narrow">
+  <h2 class="pageTitle">Open Alpline on your phone</h2>
   <div class="shareDrone"><span id="shareDrone"></span><span>Your phone talks to this computer over the local network: no internet needed at the field.</span></div>
   <div id="out"></div>
   <div class="lbl">How</div>
@@ -41,7 +47,7 @@
     <li>Scan the code with the phone's camera (or type the address in Chrome and the <b>PIN</b> when asked). The PIN is remembered on the phone.</li>
     <li id="caStep"><b>Once per phone, for the secure (https) page</b>: on the phone open <span class="url" style="font-size:14px" id="caUrl"></span> to download <i>alpline-ca.crt</i>, then Android <i>Settings → Security → More security settings → Encryption &amp; credentials → Install a certificate → CA certificate</i> and pick it. Until then Chrome shows "Your connection is not private": it still works through <i>Advanced → Proceed</i>, but keeping the screen on and the radio over USB need the certificate.</li>
     <li>The first time, Windows may ask whether Python may use the network: allow it. If the phone can't connect, the launcher's phone check fixes the Windows firewall; McAfee or a VPN may need an exception too.</li>
-    <li><b>Install the app</b>: on the phone, Chrome menu → <b>Install app</b> (or <i>Add to Home screen</i>). Alpline then opens full screen from its own icon, without the browser bar. A real app install needs the secure page (step 3); without it you get a plain shortcut. The computer still runs Alpline: the app connects to it.</li>
+    <li><b>Install the app</b>: on the phone, Chrome menu → <b>Install app</b> (or <i>Add to Home screen</i>). Alpline then opens full screen from its own icon, without the browser bar. A real app install needs the secure page (the certificate step, shown while sharing is on); without it you get a plain shortcut. The computer still runs Alpline: the app connects to it.</li>
   </ol>
   <p class="muted small">The phone can look, fly the simulator, follow live telemetry and build places. Deleting and renaming only work on this computer. The radio stays plugged into the computer for live flights. The certificate is made by this PC for this PC only.</p>
 </main>
@@ -52,7 +58,7 @@
   try { d = await (await fetch('/api/share')).json(); } catch { /* not served by Alpline */ }
   if (!d || !d.shared || !d.urls.length) {
     document.getElementById('caStep').remove();          // no address to give while sharing is off
-    out.innerHTML = `<p class="off">Sharing with the phone is <b>off</b>. In the launcher, click <b>[phone]</b> (or start with <code>python -m fpv3d serve --lan</code>), then reload this page.</p>`;
+    out.innerHTML = `<p class="off">Sharing with the phone is <b>off</b>. In the launcher, open the <b>Phone</b> page and switch sharing on (or start with <code>python -m fpv3d serve --lan</code>), then reload this page.</p>`;
     return;
   }
   const [main, ...others] = d.urls;

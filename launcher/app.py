@@ -19,7 +19,7 @@ from .drone import DronePage
 from .files import FilesPage
 from .chrome import build_chrome, set_badge, set_tab
 from .home import Home
-from .mapview import SwissMap
+from .places import Places
 from .phone import PhonePage
 from .server import ServerMixin
 from .settings import SettingsPage
@@ -76,7 +76,7 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
             f = tk.Frame(stage, bg=BG)
             f.grid(row=0, column=0, sticky="nsew")
             self.pages[key] = f
-        self.map = SwissMap(self, self.pages["map"])
+        self.map = Places(self)                   # the places and the chosen one; their map is the places page
         self.home = Home(self, self.pages["home"])
         self.build_drone_page(self.pages["drone"])
         self.build_phone_page(self.pages["phone"])
@@ -104,10 +104,9 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
         root.bind("<Right>", lambda e: self.move_selection(1, e, sideways=True))
         for i, (key, *_) in enumerate(PAGES):                 # F1 home, F2 map ... (shown in the terminal look)
             root.bind(f"<F{i + 1}>", lambda e, k=key: self.show_page(k))
-        root.bind("<Escape>", lambda e: self.select(None) if self.cfg.get("page") == "map"
-                  and not isinstance(e.widget, (tk.Entry, tk.Text)) else None)
 
-        self.show_page(self.cfg.get("page", "home") if self.cfg.get("page") in self.pages else "home")
+        start = self.cfg.get("page")
+        self.show_page(start if start in self.pages and start != "map" else "home")
         self.set_mode(self.mode.get(), save=False)
         self.check_offline()
         self.start_device_watch()
@@ -147,22 +146,15 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
 
     def button(self, parent, text, cmd, primary=False, small=False, danger=False):
         """Every button of the launcher. Normal, primary (filled: the next thing to do) or danger (red: it deletes).
-        small is only for the header and the map's own controls; a row of a page never mixes sizes."""
+        small is only for the header; a row of a page never mixes sizes."""
         return Btn(parent, text, cmd, primary, small, danger)
 
     # ------------------------------------------------------------ locations, internet
     def check_offline(self, quiet=False):
         self.map.load_locations()
-        locs = self.map.locs
-        for l in locs:
+        for l in self.map.locs:
             l["stats"] = flight_stats(l["name"])
-        self.map.table.fill(locs)
-        self.map.draw()
-        self.map.card.show(self.map.current())
         self.home.refresh()
-        built = [l for l in locs if l.get("built")]
-        self.map.list_foot.set(f"{len(built)}/{len(locs)} built" + (", ready offline" if built and len(built) == len(locs)
-                                                                    else ", built ones work offline" if built else ""))
         self.show_devices()
         if quiet and self.online is not None:
             return
@@ -177,18 +169,11 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
                 ok = False
             self.online = ok
             self.root.after(0, lambda: self.net_pill.set("online" if ok else "offline", OK if ok else WARN))
-            if ok and "map" in self.map.src:          # new locations: their detail tiles, quietly
-                self.root.after(3000, self.map.prefetch)
         threading.Thread(target=net, daemon=True).start()
 
     def select(self, name):
-        """one location chosen (map click or table row): ring on the map, row in the table, callout. None = no
-        location selected: the plain map."""
-        self.map.selected = name
-        self.map.show_selected()
-        self.map.draw()
-        self.map.table.select(name)
-        self.map.card.show(self.map.current())
+        """One place chosen (on the home page); None = none."""
+        self.map.select(name)
         self.home.refresh()
         self.show_devices()
 
@@ -198,6 +183,9 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
 
     # ------------------------------------------------------------ pages
     def show_page(self, key):
+        if key == "map":                           # PLACES: the places page in the browser is the one map
+            self.open("/viewer/map.html")
+            return
         self.pages[key].tkraise()
         set_tab(self, key)
         for k in self.tabs:
@@ -258,10 +246,8 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
 
     # ------------------------------------------------------------ keys
     def focus_filter(self):
-        self.show_page("map")
-        self.map.list_open(True)
-        self.map.filter.focus_set()
-        self.map.filter.select_range(0, "end")
+        """Ctrl+F: find a place, on the places page (it has the search and the filter)."""
+        self.open("/viewer/map.html")
         return "break"
 
     def on_focus(self, e):
@@ -271,15 +257,13 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
         self.check_offline(quiet=True)
 
     def move_selection(self, step, e, sideways=False):
-        """Up / Down choose a place on the map page and on the home page; Left / Right too on the game look's home
+        """Up / Down choose a place on the home page; Left / Right too on the game look's home
         page, where the places are a row of cards."""
         if isinstance(e.widget, (tk.Entry, ttk.Treeview, tk.Text)):
             return
         page = self.cfg.get("page")
         if page == "home":
             self.home.choose(step)
-        elif page == "map" and not sideways:
-            self.map.table.step(step)
         elif page == "settings" and TERMINAL:
             (self.settings_change if sideways else self.settings_move)(step)
         elif page == "disk" and TERMINAL:
@@ -291,7 +275,5 @@ class Launcher(ServerMixin, PhonePage, DronePage, SettingsPage, ChecksPage, File
         page = self.cfg.get("page")
         if page == "home":
             self.home.fly()
-        elif page == "map":
-            self.open_location(self.map.current())
         elif page == "settings" and TERMINAL:
             self.settings_enter()

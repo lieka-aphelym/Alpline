@@ -10,7 +10,7 @@ its three modes, and what happened lately.
               of the video, its numbers as plain lines, and the keys [1] [2] [3]
 
 The modes open the 3D viewer on that place (?mode=prepare|fly|review); keys 1, 2, 3 do it from this page too. The place
-shown is the one selected (on the map or here), else the first built one; selecting here selects on the map too.
+shown is the one selected, else the first built one.
 Keys on this page: Up / Down (Left / Right in the game look) choose, Enter or 1 prepares, 2 flies, 3 reviews."""
 from __future__ import annotations
 
@@ -471,7 +471,7 @@ class Home:
             k.bind("<Button-1>", lambda e, m=mode: self.mode(m))
             self.key_btns.append(k)
         self.key_btns[0].configure(fg=BG, bg=ACC)
-        tk.Label(keys, text="[m] map   ↑ ↓ choose", font=MONO, fg=GREY, bg=BG).pack(side="right")
+        tk.Label(keys, text="[m] places page   ↑ ↓ choose", font=MONO, fg=GREY, bg=BG).pack(side="right")
         mid = tk.Frame(right, bg=BG)
         mid.pack(fill="both", expand=True, padx=S(12))
         self.relief = tk.Canvas(mid, bg=BG, highlightthickness=0, bd=0)
@@ -490,7 +490,7 @@ class Home:
         l = self.shown()
         if l:
             self.app.select(l["name"])
-        self.app.show_page("map")
+        self.app.show_page("map")                   # opens the places page
 
     def _fill_terminal(self):
         locs = self.locs()

@@ -61,7 +61,7 @@ Where that picture has nothing (ground under snow all year, or the service canno
 layers below: Sentinel-2 cloudless 2016, <https://cloudless.eox.at>, by EOX IT Services GmbH (contains
 modified Copernicus Sentinel data 2016), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only the
 2016 mosaic is used: the later years are for non-commercial use only. The viewer shows this credit on such scenes.
-The same mosaic is the satellite layer of the map page and the launcher's map outside Switzerland.
+The same mosaic is the satellite layer of the places page.
 
 Place search outside Switzerland (only when switched on, on the map page): [Photon](https://photon.komoot.io) by
 Komoot, on © OpenStreetMap data (ODbL).

@@ -34,6 +34,13 @@ What changed in each release of Alpline. Newest first.
   (flights without a battery pack, zones to refresh). The terminal look draws the place as amber contour lines of its
   bare ground with the video's reach, instead of a blurred block picture. The launcher takes the colours of the
   viewer, its "Map" page is now **Places**, and no "·" separates words any more.
+- **One map of your places.** The launcher's own map of Switzerland is gone: its PLACES tab (F2, Ctrl+F) opens the
+  places page, which already showed the same places with more detail. About 1 300 lines less to keep in step.
+- **The packs and phone-sharing pages in the look of the three modes**: the same top bar (0 Places to 3 Review),
+  condensed capitals, buttons without brackets and big enough for a finger, the bar folded to its numbers on a phone.
+- **The same number of no-fly zones everywhere.** The launcher and the places page counted every zone stored when the
+  place was built ("1 to ask"), the viewer only those that apply today ("7 need permission"); all three now count
+  the viewer's way, from the place's own zone file.
 - **Finishing touches.** Review's playback bar keeps its buttons whole (its legend moves under them on narrower
   screens), the packs page's advice column is readable, a missing value no longer shows a unit, scenes without a sharp
   photo no longer log an error, the share page hides the certificate step while sharing is off, the launcher shows
