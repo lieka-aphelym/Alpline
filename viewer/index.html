@@ -39,7 +39,7 @@
     <button type="button" data-mode="review" aria-keyshortcuts="F3" title="Your flights: replay, readouts, pack, compare"><span class="k">3</span>Review<kbd>F3</kbd></button>
   </nav>
   <span class="grow"></span>
-  <button type="button" id="styleBtn" aria-keyshortcuts="M" title="Map style: A tactical (dark, flat), B sunlight (light, flat), C photo in 3D. Key M"></button>
+  <button type="button" id="styleBtn" aria-keyshortcuts="M" title="Map style: Tactical (dark, flat), Sunlight (light, flat), Photo 3D. Key M"></button>
   <div id="camBtns" class="seg" role="group" aria-label="Camera"></div>
   <button type="button" class="modeSet" data-mode="settings" title="Every setting in one page">Settings</button>
 </header>
@@ -412,10 +412,12 @@
 
     <section data-set="map">
       <div class="mhead"><h2>Map and 3D</h2></div>
-      <div class="set"><div><b>Map style</b><p class="tx">A and B draw a flat map, with no 3D terrain and no photo: light for a laptop's graphics.
-        C is the photo in 3D. The button in the top bar (or the M key) switches between them.</p></div>
+      <div class="set"><div><b>Map style</b><p class="tx">Tactical and Sunlight draw a flat map, with no 3D terrain and no photo: light for a
+        laptop's graphics. Photo 3D is the photo on the terrain. The Map button in the top bar<span class="keyOnly"> (or the M key)</span>
+        switches between them.</p></div>
         <div id="styleSeg" class="seg" role="group" aria-label="Map style"></div></div>
-      <div class="set"><div><b>Camera</b><p class="tx"><span id="camHint"></span>. Click the ground for its height and distance; <b>C</b> changes the camera.</p></div>
+      <div class="set"><div><b>Camera</b><p class="tx"><span id="camHint"></span>. <span class="keyOnly">Click</span><span class="onTouch">Tap</span> the ground for its height
+        and distance<span class="keyOnly">; <b>C</b> changes the camera</span>.</p></div>
         <select id="camMode" aria-label="Camera">
           <option value="orbit">Turn around the map</option>
           <option value="fly">Fly freely (keyboard)</option>

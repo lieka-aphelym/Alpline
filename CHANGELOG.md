@@ -34,6 +34,15 @@ What changed in each release of Alpline. Newest first.
   (flights without a battery pack, zones to refresh). The terminal look draws the place as amber contour lines of its
   bare ground with the video's reach, instead of a blurred block picture. The launcher takes the colours of the
   viewer, its "Map" page is now **Places**, and no "·" separates words any more.
+- **A flight has one name in Review.** The header shows the flight's name as the list writes it, then one grey line
+  with its day, time, what it came from and its file, instead of the file name in capitals, "LOG" and the file name
+  again. A day written in a file name ("2026-11-29_vol1", "…_20261004_…") is read: the flight goes under that day, the
+  day leaves its name, and its live log and blackbox share a row.
+- **The Pack menu of a flight without battery data says so** ("no battery data in this flight") instead of opening
+  empty.
+- **On a phone:** the place menu ends with *All places, new place…* (the top bar has no room for 0 Places); words about
+  keys are left out and the camera that moves with W A S D is not offered; the map button says *Photo 3D*,
+  *Tactical* or *Sunlight*, without the letters A, B and C that nothing explained.
 - **One map of your places.** The launcher's own map of Switzerland is gone: its PLACES tab (F2, Ctrl+F) opens the
   places page, which already showed the same places with more detail. About 1 300 lines less to keep in step.
 - **The packs and phone-sharing pages in the look of the three modes**: the same top bar (0 Places to 3 Review),
