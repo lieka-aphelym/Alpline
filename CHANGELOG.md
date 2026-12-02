@@ -4,6 +4,13 @@ What changed in each release of Alpline. Newest first.
 
 ## Unreleased
 
+- **Blackbox downloads add every flight again.** The installed app stopped after the first flight of a file (a
+  character in its own message could not be written), so the later flights of a session never showed up. A log that
+  stops in the middle, because the drone's memory was full or the power went, is now kept up to that point instead
+  of being refused whole: a 15-minute flight that filled the 16 MB flash was lost for its last few bytes.
+- **Saved live flights are no longer drawn under the ground.** While armed, Betaflight's radio telemetry sends the
+  height above the take-off point instead of the altitude above sea level; the live page knew it, the saved log did
+  not, and put the flight some 650 m underground. Logs saved before can be added again to be fixed.
 - **Security: files outside the scenes folder can no longer be read.** An address such as `/scenes/C:/...` served any
   file of the disk to this computer or to a phone that knew the PIN. Every path that comes with a request (a scene's
   files, the flight to replay, the place to delete or rename, the place to copy radio settings from) must now stay in
