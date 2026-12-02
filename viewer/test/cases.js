@@ -10,7 +10,7 @@ import { telName } from '../js/view/hud.js';
 import { createBatteryWatch } from '../js/battery/batwarn.js';
 import { turnRate, predict, glideLeft, GLIDE_MS } from '../js/drone/glide.js';
 import { createLinkWatch } from '../js/drone/linkwatch.js';
-import { flightKind, flightLabel, groupFlights } from '../js/view/flightlist.js';
+import { flightKind, flightLabel, flightWhen, groupFlights } from '../js/view/flightlist.js';
 import { shortDay, splitName, placeTitle, zoneDays, zoneWord, placeState } from '../js/map/places.js';
 import { contourSegments, ringStep, spotHeights, placeLabel, clampView, fmtCoord, smoothGrid, steepness, contourInterval, hillshade } from '../js/view/flatmap.js';
 
@@ -351,6 +351,17 @@ test('review list: kinds, readable names, one row for the live and blackbox logs
   eq(days.length, 2, 'two days'); eq(days[0].rows.length, 2, 'the live and blackbox logs of 14:45 share a row');
   eq(days[0].rows[0].parts.map((p) => p.kind).join(','), 'blackbox,live', 'the blackbox first'); eq(days[0].rows[1].n, 2);
   ok(days[0].date > days[1].date, 'newest day first');
+});
+test('flight list: a day without a time is read, and leaves the name (polish list F4)', () => {
+  const T = (name) => ({ name, file: `tracks/${name}.json` });
+  eq(flightLabel(T('2026-11-29_vol1_live'), '001_amc'), 'vol1', 'the date is shown apart, not in the name');
+  eq(flightLabel(T('SEABISCUT_20261004_flight2_full_10hz'), '001_amc'), 'SEABISCUT flight2 full 10hz');
+  const w = flightWhen(T('SEABISCUT_20261004_flight2_full_10hz'));
+  ok(w && w.noTime && w.getMonth() === 9 && w.getDate() === 4, 'a compact day: 4 October, no time');
+  eq(flightWhen(T('east_ridge_12345678')), null, 'not a date: month 56');
+  const days = groupFlights([T('2026-11-29_vol1_live'), T('2026-11-29_vol1_blackbox'), T('2026-11-29_vol2_live')], '001_amc');
+  eq(days.length, 1, 'one day');
+  eq(days[0].rows.map((r) => r.label).join(','), 'vol1,vol2', 'vol1 live and blackbox share a row, vol2 stays apart');
 });
 test('flat map: contour lines every step, the index lines apart, rings that fit', () => {
   // a plane rising 1 m per cell to the east, 4 x 3 cells from 0 to 30 m: lines at 10 and 20 m, the 0 and 30 m edges touch

@@ -44,7 +44,7 @@ export function initCameraModes({ camera, controls, dom, groundY, sceneSpan, dro
   function hint() {
     const el = document.getElementById('camHint'); if (!el) return;
     el.innerHTML = {
-      orbit: 'Drag to turn, right-drag to move, wheel to zoom',
+      orbit: document.body.classList.contains('touchOnly') ? 'Drag to turn, two fingers to move and zoom' : 'Drag to turn, right-drag to move, wheel to zoom',
       fly: `Drag to look, <b>W A S D</b> to move, <b>E / Q</b> up and down, Shift faster; wheel sets the speed (<b>${st.speed.toFixed(0)} m/s</b>)`,
       chase: 'The camera follows the drone while a flight plays',
       drone: 'Seen from the drone, looking where it flies',
