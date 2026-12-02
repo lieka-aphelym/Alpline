@@ -116,6 +116,31 @@ def _can_show_windows():
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
 
 
+def test_fit_label_wraps_and_cuts_a_path_in_the_middle():
+    """Polish list F10: a sentence runs onto its lines before it is cut; a path keeps its start and its end."""
+    if not _can_show_windows():
+        print("  (no screen / Tk here: skipped)")
+        return
+    import tkinter as tk
+    from launcher.widgets import FitLabel
+    root = tk.Tk()
+    try:
+        para = FitLabel(root, lines=3)
+        f = para._font
+        text = "connect the radio by USB and choose USB Serial (VCP) on it, for live flight"
+        w = f.measure("connect the radio by USB")
+        out = para._wrap(text, w).split("\n")
+        assert len(out) == 3 and all(f.measure(x) <= w for x in out), out
+        assert " ".join(out).replace("…", "").split()[:6] == text.split()[:6], "whole words, in order"
+        assert "\n" not in para._wrap("short", w)
+        path = FitLabel(root, middle=True)
+        p = "C:\\Users\\someone\\AppData\\Local\\Alpline\\data\\places"
+        cut = path._cut(p, path._font.measure(p) // 2)
+        assert cut.startswith("C:\\") and cut.endswith("places") and "…" in cut, cut
+    finally:
+        root.destroy()
+
+
 def test_window_layout_stays_put():
     _layout_check("game")
 

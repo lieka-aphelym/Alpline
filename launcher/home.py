@@ -399,15 +399,36 @@ class Home:
 
     def _draw_strip(self, w, h):
         """The places as photo cards along the bottom, drawn straight on the page (the photo shows between them),
-        the chosen one larger and outlined; a "+ new place" card at the end."""
+        the chosen one larger and outlined; a "+ new place" card at the end. When not all fit, a narrow tile on each
+        side says how many are hidden there and brings the next one in (polish list F11: nothing said there were more)."""
         locs = self.locs()
         cur = self.shown()
-        cw, ch, big, gap = S(170), S(130), S(20), S(12)
-        n = max(1, (w - S(80)) // (cw + gap) - 1)
+        cw, ch, big, gap, aw = S(170), S(130), S(20), S(12), S(64)
         i = next((k for k, l in enumerate(locs) if cur and l["name"] == cur["name"]), 0)
-        first = max(0, min(i - n // 2, len(locs) - n))
+
+        def start(n):                                   # the chosen place in the middle of the n shown
+            return max(0, min(i - n // 2, len(locs) - n))
+
+        def width(n):                                   # margins, n cards (one larger), the "more" tiles needed, "+ new place"
+            first = start(n)
+            tiles = (first > 0) + (first + n < len(locs))
+            return S(80) + n * (cw + gap) + big + tiles * (aw + gap) + cw
+        n = max(1, len(locs))
+        while n > 1 and width(n) > w:
+            n -= 1
+        first = start(n)
         x, base = S(40), h - S(24)
         cv = self.cv
+
+        def more(x, count, target, left):
+            tag = "moreL" if left else "moreR"
+            cv.create_rectangle(x, base - ch, x + aw, base, fill=BG, outline=RULE, tags=tag)
+            cv.create_text(x + aw // 2, base - ch // 2 - S(14), text="‹" if left else "›", fill=FG, font=(COND[0], 22), tags=tag)
+            cv.create_text(x + aw // 2, base - ch // 2 + S(16), text=f"{count}\nmore", fill=FG2, font=MONO_S, justify="center", tags=tag)
+            cv.tag_bind(tag, "<Button-1>", lambda e: self.app.select(locs[target]["name"]))
+        if first > 0:
+            more(x, first, first - 1, True)
+            x += aw + gap
         for k, l in enumerate(locs[first:first + n]):
             on = bool(cur and l["name"] == cur["name"])
             cw2, ch2 = (cw + big, ch + big) if on else (cw, ch)
@@ -430,6 +451,9 @@ class Home:
             cv.tag_bind(tag, "<Button-1>", lambda e, nm=l["name"]: self.app.select(nm))
             cv.tag_bind(tag, "<Double-Button-1>", lambda e, l=l: self.app.open_location(l))
             x += cw2 + gap
+        if first + n < len(locs):
+            more(x, len(locs) - first - n, first + n, False)
+            x += aw + gap
         cv.create_rectangle(x, base - ch, x + cw, base, fill=BG, outline=GREY, tags="newcard")
         cv.create_text(x + cw // 2, base - ch // 2, text="+ new place", fill=FG2, font=MONO, tags="newcard")
         cv.tag_bind("newcard", "<Button-1>", lambda e: self.app.open("/viewer/map.html"))
