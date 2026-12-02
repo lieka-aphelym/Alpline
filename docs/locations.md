@@ -122,7 +122,7 @@ A browser can't draw a 0.5 m terrain of several km (an 8 km scene at 0.5 m is 16
 - **Sharp close-up:** a patch of about 770 × 770 cells at the scene's full resolution. It follows the point you look at (orbit target, or the chased drone).
 - **Sharp photo:** when the scene's resolution is 1 m or finer, the build also downloads the aerial photo at 0.5 m within `detail_radius_m` of the pilot, and the close-up uses it.
 
-*[map] → + Advanced* shows the mesh detail. Turn the close-up off with *Extra detail near the centre of the view*.
+*Settings → Map and 3D → Detail and quality* shows the mesh detail. Turn the close-up off with *Extra detail near the centre of the view*.
 
 **3D buildings:** footprints come from OpenStreetMap (very complete in Switzerland). The ground under each building is the lowest swissALTI3D height under it. On surface-model (`dsm`) scenes, the roof is the median swissSURFACE3D height inside the footprint. Otherwise the height comes from the OSM tags (`height`, `building:levels`) or a default. With *View → Ground → Bare ground + 3D buildings* you get clean blocks on the bare terrain instead of the blurry "blobs" a surface model gives. Click a building for its height. The signal analysis uses the scene's terrain (the surface model, with trees, on a `dsm` scene) with the 3D buildings standing on it, so a block hides a drone behind it on bare-ground scenes too; heights above ground are still counted from the ground. A pilot point inside a building's footprint stands on its roof. Reflections off walls are not modelled: in a city the real link can hold a little longer around a corner than the shadows say.
 
@@ -177,7 +177,7 @@ The same thing is available as buttons on the places page (*Update every place*)
 
 File names are kept plain: lowercase letters, digits, `_` and `-`, with no spaces, accents or emoji. That makes them easy to type, sort and copy. Display titles can contain accents (emoji are removed).
 
-- **In the viewer:** use *[map] → This location → [rename]* to change the title and file name of the location, or *[flights] → [rename]* next to the log picker to rename the selected log.
+- **In the viewer:** use *Settings → Files and this place → Rename* to change the title and file name of the location, or *3 Review → Rename* under the chosen flight to rename that flight.
 - **On the places page:** choose the place, then *Rename* on its card.
 
 ```bash
@@ -191,7 +191,7 @@ A rename moves the location file, the built scene, the simulator logs and the pr
 
 ## Deleting locations
 
-On the places page, choose the place and *Delete* on its card (or *[map] → This location → [delete]* in the 3D viewer) deletes it after a confirmation. Nothing is destroyed right away: the location file, its 3D scene and its training flights move to the `deleted/` folder.
+On the places page, choose the place and *Delete* on its card (or *Settings → Files and this place → Delete* in the 3D viewer) deletes it after a confirmation. Nothing is destroyed right away: the location file, its 3D scene and its training flights move to the `deleted/` folder.
 - **Undo:** use *Undo* just after deleting, *[restore]* under *Recently deleted*, or `python -m fpv3d restore <name>`.
 - **Kept:** the terrain cache (shared by all locations) and your own flight logs outside `logs/sim/` are never touched.
 

@@ -94,7 +94,7 @@ details.adv[open], details.help[open] { padding-bottom: 12px; }
 #loading .spPhoto.ready .spReady { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #loading .spPhoto img, #loading .spPhoto .spGrid { transition: none; } }
 
-/* ---------- the Signal tab (design C): your setup first, then what the map shows ---------- */
+/* ---------- 1 Prepare (once the Signal tab, design C): your setup first, then what the map shows ---------- */
 /* the legend only while the colours are on the ground */
 #pbody section:has(#losOn:not(:checked)) .chips { display: none !important; }
 #pbody #linkList .link { display: flex; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--t-rule); }

@@ -1,6 +1,6 @@
 // fpv3d — battery charts (canvas, no library): the discharge (cell voltage, current, throttle over time), sag vs
 // current (the slope is the pack's resistance) and a pack's resistance over its flights. Used by the viewer's
-// [battery] tab and the packs page. Colours follow the theme (dark / light).
+// battery card in 3 Review and the packs page. Colours follow the theme (dark / light).
 
 const css = (k, d) => getComputedStyle(document.documentElement).getPropertyValue(k).trim() || d;
 export const COL = {
