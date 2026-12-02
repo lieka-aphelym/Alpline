@@ -152,7 +152,7 @@ Existing location files keep their own values in both modes; edit them to change
   the distance between the two.
 - **The drone in the view:** close up (under ~250 m from the camera) a small 3D quad that leans into turns and climbs, with a ring in the link colour; further away a round Alpline badge with a chevron pointing where it flies. Always a dashed line down to its shadow on the ground with the height above ground, and in replay a fading tail of the last 5 s. Same look in live flight (faded while the position is only estimated), the training flight's chase view (real attitude) and the see-through ghost of *Compare with*.
 - **Dark / light theme:** the *[dark] [light]* switch next to the title, remembered per browser. Dark for indoors, light for sunlight at the field.
-- **Playback bar:** small, and you can drag it anywhere by its grip (double-click the grip to put it back). In *[flights]*, the flight **(none)** hides the path, the drone, the info box and the bar.
+- **Playback bar:** small, and you can drag it anywhere by its grip (double-click the grip to put it back). In *3 Review*, the flight **(none)** hides the path, the drone, the info box and the bar.
 
 ## Alpline as an app
 
@@ -207,7 +207,7 @@ python -m fpv3d serve
 
 **Motion vectors**: in the viewer's *Motion vectors* section you can toggle the velocity arrow (1st derivative of position, cyan) and the acceleration arrow (2nd derivative, violet). They are drawn on the drone, or along the whole track if you tick the option. Both are computed from the GPS positions with a central difference over a smoothing window (default 1 s). The track can also be coloured by speed or acceleration, and the HUD shows total, horizontal and vertical values.
 
-**Flight video**: *[flights] → Load video (+ .srt)* plays your DVR (e.g. DJI O4 goggles recording plus its .srt) next to the 3D view. Use ⇄ to swap which one is full screen, and drag or resize the player. To sync, unlink, pause both on the same event, then press *Sync here* (add a 2nd point later in the flight to correct drift). The sync is remembered per flight. If the browser can't play H.265, run `python -m fpv3d video-convert DJI_xxxx.mp4` (needs ffmpeg).
+**Flight video**: *3 Review → Load video (and .srt)* plays your DVR (e.g. DJI O4 goggles recording plus its .srt) next to the 3D view. Use ⇄ to swap which one is full screen, and drag or resize the player. To sync, unlink, pause both on the same event, then press *Sync here* (add a 2nd point later in the flight to correct drift). The sync is remembered per flight. If the browser can't play H.265, run `python -m fpv3d video-convert DJI_xxxx.mp4` (needs ffmpeg).
 
 Viewer controls: drag to rotate, right-drag to pan, scroll to zoom, click the terrain to read elevation and distance to the pilot, space to play/pause. If your GPU struggles, open `http://127.0.0.1:8000/viewer/?maxgrid=500`.
 

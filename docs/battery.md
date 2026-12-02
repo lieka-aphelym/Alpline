@@ -12,7 +12,7 @@ show only on the packs page). Glitches (a voltage or current spike far from its 
   moment's voltage drop against its current: the slope is the resistance. The pack that flew it is picked here
   (or *+ new pack*: name, cells, capacity, LiPo / LiPo HV / Li-ion), with landing advice for that pack. A **chart under the playback bar**
   follows the replay (cell voltage under load, resting estimate dashed, current, throttle); click it to jump there.
-  *[flights] → Colour the path by → Battery: cell voltage / current* colours the 3D path.
+  *3 Review → Colour the path by → Battery: cell voltage / current* colours the 3D path.
 - **Packs page** (*[all packs and their health]*, or the launcher's drone page): every pack with its resistance now
   and its trend over its flights, sag at 100 A, mAh per minute at your flying and when to land (80 % of the capacity,
   in mAh and minutes), and flags: *ageing* (resistance up by 40 % since its first flights), *weaker than your other
