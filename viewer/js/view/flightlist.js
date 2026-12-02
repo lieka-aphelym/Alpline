@@ -151,7 +151,7 @@ export function initFlightList({ S, $ }) {
       ['Length', tm.duration_s != null ? fmtTime(tm.duration_s) : '–', ''],
       ['Farthest', tm.max_dist_m == null ? '–' : km ? (tm.max_dist_m / 1000).toFixed(2) : Math.round(tm.max_dist_m), km ? 'km' : 'm'],
       ['Highest', tm.max_agl_m ?? '–', 'm agl'],
-      ['In sight', sight ?? '–', '% of the time', sight == null ? '' : sight >= 95 ? 'ok' : sight >= 75 ? 'warn' : 'bad'],
+      ['Time in sight', sight ?? '–', '%', sight == null ? '' : sight >= 95 ? 'ok' : sight >= 75 ? 'warn' : 'bad'],
       ['Top speed', speed != null ? Math.round(speed) : '–', 'km/h'],
       ['Lowest cell', low != null ? low.toFixed(2) : '–', 'V', low == null ? '' : low >= 3.5 ? '' : low >= 3.3 ? 'warn' : 'bad'],
     ];
