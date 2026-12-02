@@ -38,6 +38,11 @@ import { fmtTime, fmtDist, lerp, computeKinematics, trackStats } from './trackma
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+// a phone or a tablet without a mouse: words about keys are hidden, and the free camera (moved with W A S D) is not
+// offered, since nothing on a touch screen could move it (polish list F6)
+const TOUCH_ONLY = !matchMedia('(any-pointer: fine)').matches;
+document.body.classList.toggle('touchOnly', TOUCH_ONLY);
+if (TOUCH_ONLY) document.querySelector('#camMode option[value="fly"]')?.remove();
 // "showcase" quality (Map > Advanced): a finer overview and a larger sharp close-up, for a strong graphics card. Never
 // on a phone or in Lite. It lasts while this window stays open (sessionStorage survives the reload the choice needs)
 // and every new window starts on "normal": the owner wanted normal as the default. Until then the choice was kept
@@ -900,7 +905,9 @@ function modeChanged(mode, before) {
   requestRender(400);
 }
 const STYLE_KEY = 'fpv3d:mapStyle';
-const STYLE_NAMES = { A: 'A Tactical', B: 'B Sunlight', C: 'C Photo 3D' };
+// A, B and C stay the codes (?style=, the saved choice); the screen shows only the names: a lone "C" on a phone's
+// button meant nothing (polish list F6)
+const STYLE_NAMES = { A: 'Tactical', B: 'Sunlight', C: 'Photo 3D' };
 function setMapStyle(style, { keep = true } = {}) {
   if (!STYLE_NAMES[style]) style = 'C';
   S.mapStyle = style;
@@ -1279,8 +1286,14 @@ async function boot() {
   try { list = await getJSON(SCENES + 'index.json'); } catch { /* none yet */ }
   if (!list.length) throw new Error('No scenes found.\nBuild one first:  python -m fpv3d build locations/my_spot.yaml');
   const name = params.get('scene') || list[0].name;
-  $('scenePick').innerHTML = list.map((s) => `<option value="${esc(s.name)}" ${s.name === name ? 'selected' : ''}>${esc(s.title)}</option>`).join('');
-  $('scenePick').onchange = () => { location.search = `?scene=${encodeURIComponent($('scenePick').value)}`; };
+  // the last entry opens the places page: on a phone the top bar has no room for "0 Places" (polish list F6)
+  $('scenePick').innerHTML = list.map((s) => `<option value="${esc(s.name)}" ${s.name === name ? 'selected' : ''}>${esc(s.title)}</option>`).join('')
+    + '<option value="#places">All places, new place…</option>';
+  $('scenePick').onchange = () => {
+    const v = $('scenePick').value;
+    if (v === '#places') location.href = 'map.html';
+    else location.search = `?scene=${encodeURIComponent(v)}`;
+  };
   await loadScene(name);
 }
 

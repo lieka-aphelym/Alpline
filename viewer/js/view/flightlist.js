@@ -9,27 +9,39 @@ const fmtTime = (s) => { s = Math.max(0, s); return `${Math.floor(s / 60)}:${Str
 import { fmtDist } from '../core/format.js';
 
 const STAMP = /(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})/;
+// a day without a time, as people name their own files: "2026-11-29_vol1", "SEABISCUT_20261004_flight2"
+const DAY_ONLY = /(?<!\d)(20\d{2})-?(\d{2})-?(\d{2})(?!\d)/;
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const TAG = { live: 'LIVE', blackbox: 'BLACKBOX', sim: 'SIM', log: 'LOG' };
+// the header says it in words; a plain log file says nothing (its file name follows on the same line)
+const KIND_WORDS = { live: 'live log', blackbox: 'blackbox', sim: 'training flight' };
 
 /** What a flight is, from its name and the file it came from. */
 export function flightKind(t) {
   const s = `${t.source || ''} ${t.name}`;
   if (/_sim_|^sim_|[\\/]sim[\\/]/.test(s)) return 'sim';
-  if (/[\\/]live[\\/]|_live_/.test(s)) return 'live';
-  if (/[\\/]blackbox[\\/]|_bb_/.test(s)) return 'blackbox';
+  if (/[\\/]live[\\/]|_live(_|$)/.test(s)) return 'live';           // also "2026-11-29_vol1_live", named by hand
+  if (/[\\/]blackbox[\\/]|_bb_|_blackbox(_|$)/.test(s)) return 'blackbox';
   return 'log';
 }
 
-/** When it flew: from the date and time in its name ("…_2026-11-29_1445"), else null. */
+/** When it flew: from the date and time in its name ("…_2026-11-29_1445"), else the day alone ("2026-11-29_vol1",
+ *  "…_20261004_…", marked noTime), else null. */
 export function flightWhen(t) {
   const m = STAMP.exec(t.name) || STAMP.exec(t.source || '');
-  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  const d = DAY_ONLY.exec(t.name) || DAY_ONLY.exec(t.source || '');
+  if (!d || +d[2] < 1 || +d[2] > 12 || +d[3] < 1 || +d[3] > 31) return null;
+  const w = new Date(+d[1], +d[2] - 1, +d[3]);
+  w.noTime = true;
+  return w;
 }
 
-/** A readable name: the owner's own words stay; an automatic name ("001_amc_live_2026-11-29_1445") becomes "". */
+/** A readable name: the owner's own words stay; an automatic name ("001_amc_live_2026-11-29_1445") becomes "".
+ *  The date leaves the name too: the list and the header show it on their own. */
 export function flightLabel(t, scene) {
-  let s = t.name.replace(STAMP, '').replace(new RegExp(`^${scene}_?`), '').replace(/^\d{3}_[a-z0-9]+_?/, '');
+  let s = t.name.replace(STAMP, '').replace(new RegExp(DAY_ONLY.source, 'g'), '').replace(/^_+/, '')
+    .replace(new RegExp(`^${scene}_?`), '').replace(/^\d{3}_[a-z0-9]+_?/, '');
   s = s.replace(/(^|_)(live|bb|sim|replay|blackbox|\d{2})(?=_|$)/g, '_').replace(/_+/g, ' ').trim();
   return s;
 }
@@ -39,12 +51,22 @@ export function groupFlights(tracks, scene) {
   const items = tracks.map((t) => ({ t, kind: flightKind(t), when: flightWhen(t), label: flightLabel(t, scene) }));
   const rows = [];
   for (const it of items.sort((a, b) => (a.when?.getTime() ?? 0) - (b.when?.getTime() ?? 0))) {
+    // two times: within 3 minutes. A day without a time pairs by its name on that day: "vol1_live" with
+    // "vol1_blackbox", not with "vol2_live"; the row then takes the time the other log knows
+    const near = (r) => (it.when.noTime || r.when.noTime
+      ? r.when.toDateString() === it.when.toDateString() && !!r.label && r.label === it.label
+      : Math.abs(r.when - it.when) <= 180e3);
     const pair = it.when && (it.kind === 'live' || it.kind === 'blackbox')
-      && rows.find((r) => r.when && Math.abs(r.when - it.when) <= 180e3 && !r.parts.some((p) => p.kind === it.kind)
+      && rows.find((r) => r.when && near(r) && !r.parts.some((p) => p.kind === it.kind)
         && r.parts.every((p) => p.kind === 'live' || p.kind === 'blackbox'));
-    if (pair) { pair.parts.push(it); if (!pair.label) pair.label = it.label; continue; }
+    if (pair) {
+      pair.parts.push(it); if (!pair.label) pair.label = it.label;
+      if (pair.when.noTime && !it.when.noTime) pair.when = it.when;
+      continue;
+    }
     rows.push({ when: it.when, parts: [it], label: it.label });
   }
+  rows.sort((a, b) => (a.when?.getTime() ?? 0) - (b.when?.getTime() ?? 0));
   const days = new Map();
   for (const r of rows) {
     const k = r.when ? r.when.toDateString() : 'undated';
@@ -62,7 +84,7 @@ export function initFlightList({ S, $ }) {
   const open = new Set();                             // older days unfolded by hand
   const pick = (file) => { const s = $('trackPick'); s.value = file; s.dispatchEvent(new Event('change')); };
   const fmtLen = (s) => (s == null ? '' : s >= 90 ? `${(s / 60).toFixed(1)} min` : `${Math.round(s)} s`);
-  const time = (d) => (d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '–');
+  const time = (d) => (d && !d.noTime ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '–');
 
   function render() {
     const tracks = S.meta?.tracks || [], kind = $('flKind').value;
@@ -106,9 +128,11 @@ export function initFlightList({ S, $ }) {
       return;
     }
     const days = groupFlights(tracks, S.meta.name), row = days.flatMap((d) => d.rows).find((r) => r.parts.some((p) => p.t.file === file));
-    const when = flightWhen(tm);
+    const when = row?.when || flightWhen(tm);          // the row's: a live log named with a day takes the blackbox's time
     $('rvName').textContent = row?.label ? row.label.replace(/^./, (c) => c.toUpperCase()) : row ? `Flight ${row.n}` : tm.name;
-    $('rvMeta').innerHTML = [when ? DAY.format(when) : null, when ? time(when) : null, row?.parts.map((p) => TAG[p.kind]).join(' and ')]
+    // one grey line under the name: the day, the time, what it came from, and the file it was read from
+    const kinds = (row?.parts || []).map((p) => KIND_WORDS[p.kind]).filter(Boolean);
+    $('rvMeta').innerHTML = [when ? DAY.format(when) : null, when && !when.noTime ? time(when) : null, kinds.join(' and ')]
       .filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('') + `<span class="file">${esc(tm.name)}</span>`;
     const parts = row?.parts || [];
     $('rvParts').classList.toggle('hidden', parts.length < 2);
