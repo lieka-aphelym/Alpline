@@ -34,6 +34,12 @@ What changed in each release of Alpline. Newest first.
   (flights without a battery pack, zones to refresh). The terminal look draws the place as amber contour lines of its
   bare ground with the video's reach, instead of a blurred block picture. The launcher takes the colours of the
   viewer, its "Map" page is now **Places**, and no "·" separates words any more.
+- **Map or 3D on the phone's field page.** A *Map / 3D* switch over the view, upright and on its side: the field
+  page hides the top bar, and with it the map button. *Map* goes back to the last flat style used.
+- **The launcher's Files page in the dark look**: its blocks are steps of the near-black green of the pages, so the
+  ticked ones (yellow) are the only bright thing; before, they were light blue-grey.
+- **Check boxes a finger and an eye can find at 200 %**: the launcher draws its own, at the screen's scale (Tk's
+  stayed 10 pixels beside a 20-pixel text), on the Drone and Files pages.
 - **A flight has one name in Review.** The header shows the flight's name as the list writes it, then one grey line
   with its day, time, what it came from and its file, instead of the file name in capitals, "LOG" and the file name
   again. A day written in a file name ("2026-11-29_vol1", "…_20261004_…") is read: the flight goes under that day, the

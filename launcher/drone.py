@@ -14,7 +14,7 @@ from fpv3d.brand import APP_NAME
 
 from .common import APP, ROOT, unexpected
 from .style import ACC, BAD, BG, BG2, FG, FG2, MONO, MONO_B, MONO_F, MONO_S, OK, RULE, S, SANS, SANS_F, TERMINAL, WARN
-from .widgets import FitLabel, Tip
+from .widgets import FitLabel, Tip, checkbox
 
 
 class DronePage:
@@ -41,8 +41,7 @@ class DronePage:
     def _bb_checkbox(self, parent):
         self.bb_here = tk.BooleanVar(value=False)
         bg = parent.cget("bg")
-        self.bb_here_cb = tk.Checkbutton(parent, variable=self.bb_here, font=SANS, fg=FG, bg=bg, selectcolor=BG2,
-                                         activebackground=bg, activeforeground=FG, bd=0, highlightthickness=0, anchor="w")
+        self.bb_here_cb = checkbox(parent, bg=bg, variable=self.bb_here)
         Tip(self.bb_here_cb, "Off: each flight goes to the place whose map contains its take-off point.")
         return self.bb_here_cb
 
