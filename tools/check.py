@@ -6,6 +6,7 @@ Run automatically before each `git commit` after:  python tools/install_hooks.py
 Skip once with `git commit --no-verify` (e.g. to save half-finished work).
 Missing tools are reported, not fatal: pip install -r requirements-dev.txt
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -36,7 +37,10 @@ def main():
     else:
         print("-- ruff (skipped: not installed - pip install -r requirements-dev.txt)")
     if has("pytest"):
-        if run("pytest", [sys.executable, "-m", "pytest", "-x", "-q", "tests"]):
+        # here: stop at the first failure (quick). On the CI (GitHub sets CI=true): run on, so one push shows every
+        # failure at once instead of one per round trip (polish list T1)
+        stop = [] if os.environ.get("CI") else ["-x"]
+        if run("pytest", [sys.executable, "-m", "pytest", *stop, "-q", "tests"]):
             bad.append("tests")
     else:
         print("-- pytest (skipped: not installed); running the basic checks instead")
