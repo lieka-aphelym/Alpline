@@ -2,6 +2,7 @@
    layout. Labels in a condensed face that ships with Windows (Bahnschrift), figures in the mono face; every state is
    a word and a mark (■ ● ▲ □), not a colour alone, so it reads in the sun and for colour-blind eyes too. */
 #field { display: none; }
+#fdView { display: none; }                         /* the Map / 3D switch: phones only, set in their two layouts below */
 /* The look (colours, type, states) is shared by wide screens and phones held upright; where things go is set below:
    wide screens first, then the phone upright (design M1 "stack") and on its side (M4), chosen 30 Nov 2026. */
 @media (min-width: 1000px) and (min-height: 501px), (max-width: 760px) and (orientation: portrait),
@@ -142,6 +143,17 @@
   #field .fdLinks #fdLeave { position: fixed; top: 0; right: 0; width: 120px; height: 44px; min-height: 44px; z-index: 10;
     background: none; border: 0; border-left: 1px solid var(--fd-rule); font-size: 15px !important; }
   #fdBBBox { display: none !important; }
+  /* Map / 3D over the top left of the view (polish list F7) */
+  /* 26 px under the bar: the last line of its GPS and battery blocks runs a little past --fb */
+  body.field-on #fdView { display: flex; position: fixed; top: calc(var(--fb) + 26px); left: 8px; z-index: 9; }
+}
+@media (max-width: 760px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  #fdView { background: var(--fd-bg); border: 1px solid #5a6656; }
+  #fdView button { min-height: 44px; min-width: 64px; padding: 0 14px; background: none; border: 0; color: var(--fd-lb);
+    font: 700 16px/1 var(--fd-cond); letter-spacing: .12em; text-transform: uppercase; border-radius: 0; cursor: pointer; }
+  #fdView button + button { border-left: 1px solid #5a6656; }
+  #fdView button.on { background: var(--fd-fg); color: var(--fd-bg); }
+  #fdView button:focus-visible { outline: 3px solid var(--t-acc); outline-offset: 2px; }
 }
 
 /* ---------------------------------------------------------------- the phone on its side (M4, on the radio)
@@ -185,4 +197,5 @@
   body.field-on #field .fdLinks { display: flex; flex: 1; }      /* over the three-column grid of modes.css */
   #field .fdLinks #fdLeave { flex: 1; min-height: 0; font-size: 14px !important; }
   #fdBBBox { display: none !important; }
+  body.field-on #fdView { display: flex; position: fixed; top: calc(var(--fb) + 6px); left: 6px; z-index: 9; }
 }

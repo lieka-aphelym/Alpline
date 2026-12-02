@@ -13,7 +13,7 @@ from fpv3d.brand import APP_NAME
 
 from .common import ROOT, load_settings, unexpected
 from .style import ACC, BG, BG2, FG, FG2, GREY, MONO, MONO_B, MONO_F, MONO_S, OK, RULE, S, SANS, SANS_F, TERMINAL, WARN
-from .widgets import FitLabel, Tip
+from .widgets import FitLabel, Tip, checkbox
 
 
 class FilesPage:
@@ -22,7 +22,9 @@ class FilesPage:
     # ------------------------------------------------------------ disk page
     FILES_INTRO = (f"What {APP_NAME} keeps on this computer. Tick what to delete: a backup zip is made first unless you "
                    "untick it. Ticking everything starts fresh, like a new install.")
-    SHADES = ("#a9b4c2", "#7d8796", "#5f6a78", "#4a5462", "#3a424e", "#2f3640", "#262c35", "#20252d", "#1b2027")
+    # the blocks, largest first: steps of the near-black green of the pages, never lighter than a raised panel, so the
+    # chosen ones (yellow) are the only bright thing (polish list F8: they were light blue-grey on the dark page)
+    SHADES = ("#283126", "#232b21", "#1f261d", "#1b2119", "#181e17", "#161b15", "#141913", "#131712", "#121611")
 
     def build_disk_page(self, parent):
         """The same parts in both looks: what each kind of file takes, ticks to delete, clean-up, backups. Game look:
@@ -88,8 +90,8 @@ class FilesPage:
         br.pack(fill="x")
         self.button(br, "BACK UP NOW", self.disk_backup, primary=True).pack(side="left")
         self.button(br, "RESTORE…", self.disk_restore).pack(side="left", padx=(S(8), 0))
-        self.disk_inc_cb = self.check(card, "include the built 3D scenes", self.disk_inc_scenes)
-        self.disk_inc_cb.configure(bg=BG2, activebackground=BG2, wraplength=S(280), justify="left")
+        self.disk_inc_cb = self.check(card, "include the built 3D scenes", self.disk_inc_scenes, bg=BG2)
+        self.disk_inc_cb.configure(wraplength=S(280), justify="left")
         self.disk_inc_cb.pack(fill="x", pady=(S(10), S(12)))
         self.auto_lab = FitLabel(card, font=MONO_S, fg=FG2, bg=BG2)
         self.auto_lab.pack(fill="x")
@@ -155,9 +157,9 @@ class FilesPage:
         for i, (k, x, y, bw, bh) in enumerate(self._treemap([(k, self.disk_sizes[k]) for k in big], 0, 0, w, h)):
             on = self.disk_vars[k].get()
             fill = ACC if on else self.SHADES[min(i, len(self.SHADES) - 1)]
-            ink = "#07090c" if on or i < 2 else FG
+            ink = BG if on else FG
             x0, y0, x1, y1 = int(x), int(y), int(x + bw) - g, int(y + bh) - g
-            cv.create_rectangle(x0, y0, x1, y1, fill=fill, width=0)
+            cv.create_rectangle(x0, y0, x1, y1, fill=fill, outline=fill if on else RULE, width=1)
             self._disk_blocks.append((k, x0, y0, x1, y1))
             label, short, _ = KINDS[k]
             if x1 - x0 > S(70) and y1 - y0 > S(34):
@@ -173,7 +175,7 @@ class FilesPage:
         for i, k in enumerate(small):
             on = self.disk_vars[k].get()
             chip = tk.Label(self.disk_chips, text=f"{'✓ ' if on else ''}{KINDS[k][0]}  {human(self.disk_sizes.get(k, 0))}",
-                            font=(SANS_F, 9, "bold" if on else "normal"), fg="#07090c" if on else FG, bg=ACC if on else BG2,
+                            font=(SANS_F, 9, "bold" if on else "normal"), fg=BG if on else FG, bg=ACC if on else BG2,
                             padx=S(8), pady=S(5), cursor="hand2", anchor="w")
             chip.grid(row=i // 4, column=i % 4, sticky="ew", padx=(0, S(3)), pady=(0, S(3)))
             self.disk_chips.columnconfigure(i % 4, weight=1, uniform="chips")
@@ -319,10 +321,8 @@ class FilesPage:
                 self.disk_tick_row() if e.x < S(70) else self.draw_disk_tree()
         return "break"
 
-    def check(self, parent, text, var, command=None, width=0):
-        return tk.Checkbutton(parent, text=text, variable=var, command=command, font=SANS, fg=FG, bg=BG, selectcolor=BG2,
-                              activebackground=BG, activeforeground=FG, anchor="w", width=width, bd=0,
-                              highlightthickness=0, cursor="hand2", padx=0)
+    def check(self, parent, text, var, command=None, width=0, bg=BG):
+        return checkbox(parent, bg=bg, text=text, variable=var, command=command, width=width)
 
     def disk_ticked(self, key):
         if key == "locations" and self.disk_vars["locations"].get():

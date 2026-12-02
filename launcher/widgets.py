@@ -7,7 +7,7 @@ import tkinter.font as tkfont
 from fpv3d.brand import APP_NAME
 
 from .common import APP
-from .style import ACC, BAD, BG, BG2, BG3, FG, GREY, MONO, MONO_S, RULE, RULE2, S, SANS
+from .style import ACC, BAD, BG, BG2, BG3, FG, FG2, GREY, MONO, MONO_S, RULE, RULE2, S, SANS
 
 
 def brand_image(name, px):
@@ -21,6 +21,40 @@ def brand_image(name, px):
         return tk.PhotoImage(file=str(APP / "viewer" / "brand" / f"{name}-{best}.png"))
     except tk.TclError:
         return None
+
+
+_CHECK_IMAGES: dict = {}
+
+
+def _check_images(bg: str):
+    """The two faces of a check box, drawn at the screen's scale: Tk's own box stays 13 pixels at 200 %, beside a
+    20-pixel text (polish list F9). Off: an empty square; on: the same square holding a yellow block, sharp corners
+    as on the pages. The image is wider than the box, so the text that follows keeps a gap."""
+    n, gap = S(15), S(8)
+    if (bg, n) not in _CHECK_IMAGES:
+        faces = []
+        for on in (False, True):
+            im = tk.PhotoImage(width=n + gap, height=n)
+            im.put(bg, to=(0, 0, n + gap, n))
+            b = max(1, S(1.5))
+            for box in ((0, 0, n, b), (0, n - b, n, n), (0, 0, b, n), (n - b, 0, n, n)):
+                im.put(FG2, to=box)
+            if on:
+                m = max(b + 1, S(4))
+                im.put(ACC, to=(m, m, n - m, n - m))
+            faces.append(im)
+        _CHECK_IMAGES[(bg, n)] = tuple(faces)
+    return _CHECK_IMAGES[(bg, n)]
+
+
+def checkbox(parent, bg=BG, **kw):
+    """A check box that scales with the screen (see _check_images); the same options as tk.Checkbutton."""
+    off, on = _check_images(bg)
+    opts = dict(image=off, selectimage=on, indicatoron=False, compound="left", bg=bg, activebackground=bg, selectcolor=bg,
+                fg=FG, activeforeground=FG, font=SANS, bd=0, relief="flat", offrelief="flat", overrelief="flat",
+                highlightthickness=0, cursor="hand2", anchor="w", padx=0)
+    opts.update(kw)
+    return tk.Checkbutton(parent, **opts)
 
 
 class Btn(tk.Button):
