@@ -2,6 +2,19 @@
 
 What changed in each release of Alpline. Newest first.
 
+## 1.4.1 (December 2026)
+
+The places page on a phone, as it looked with twenty places: the names of nearby places piled up into an unreadable
+stack, rows of the list showed above its heading, and the layer box and the new-place button covered the map.
+
+- **Names that do not cover each other.** A place's name that would cover another one, or lie under a box over the
+  map, is hidden; its area and pilot point still show, and zooming in brings it back. The chosen place goes first,
+  then the built ones. On a computer too.
+- **The list scrolls under its heading**, with nothing showing above it, and the column heads stay right under it
+  whatever its height.
+- **On a phone, the layer box folds** to one *Layers +* button, the *+ New place* button is smaller, and the search
+  field says *Find a place* (the long hint was cut).
+
 ## 1.4.0 (December 2026)
 
 What the first field test (29 November) asked for: three modes (Prepare, Fly, Review) instead of five tabs, a large

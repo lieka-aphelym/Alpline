@@ -54,6 +54,7 @@
   padding: 0 14px !important; background: none !important; border: 0 !important; border-bottom: 1px solid var(--t-rule) !important;
   color: var(--t-fg) !important; text-align: left; cursor: pointer; border-radius: 0 !important; }
 #layerBox button:last-child { border-bottom: 0 !important; }
+#layerBox #lyrFold { display: none !important; }          /* a phone's fold, below */
 #layerBox button:hover { background: var(--t-bg3) !important; }
 #layerBox button b { font: 600 var(--fs1) var(--mono); }
 #mapHint { top: calc(var(--tb) + 16px); left: calc(var(--ml) + 72px); max-width: min(420px, calc(100vw - var(--ml) - var(--mr) - 330px)); padding: 12px 14px;
@@ -85,6 +86,8 @@
   border-left: 2px solid var(--t-rule) !important; }
 .places #pbody { width: 100% !important; padding: 0 !important; display: flex; flex-direction: column; min-height: 0; overflow: hidden; flex: 1; }
 .places .view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* theme.css pads every panel section at the top: here the sticky head would stop 12 px down and let rows show above it */
+.places #pbody > .view { padding-top: 0 !important; margin-top: 0 !important; }
 .places .vhead { display: flex; align-items: center; gap: 14px; padding: 18px 22px 12px; flex: none; }
 .places .vhead .m { white-space: nowrap; }
 .places #pbody .vhead h2 { margin: 0 !important; font: 700 22px/1 var(--cond) !important; letter-spacing: .08em !important; text-transform: uppercase;
@@ -118,7 +121,7 @@
 #listView .vhead { position: sticky; top: 0; z-index: 2; background: var(--t-bg); }
 .places .tablebox { padding: 0 12px; }
 .loctable { width: 100%; border-collapse: collapse; }
-.loctable th { position: sticky; top: 70px; background: var(--t-bg); z-index: 1; font: 600 13px/1 var(--cond); letter-spacing: .14em;
+.loctable th { position: sticky; top: var(--vhh, 70px); background: var(--t-bg); z-index: 1; font: 600 13px/1 var(--cond); letter-spacing: .14em;
   text-transform: uppercase; color: var(--t-fg2); text-align: left; padding: 0 8px 10px; border-bottom: 1px solid var(--t-rule); white-space: nowrap; }
 .loctable td { font: 500 15px var(--mono); color: var(--t-fg); padding: 12px 6px; border-bottom: 1px solid var(--t-rule);
   white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -256,6 +259,14 @@
   #mapHint { left: 64px; right: 12px; max-width: none; top: calc(var(--tb) + 120px); }
   #layerBox button { grid-template-columns: 64px 48px; min-height: 32px !important; padding: 0 10px !important; }
   #layerBox .lb { font-size: 11px; }
+  /* the layer box folds to one button: open, it took a third of the map's width and covered the places under it */
+  #layerBox #lyrFold { display: grid !important; grid-template-columns: 64px 20px; }
+  #layerBox:not(.open) > button:not(#lyrFold) { display: none !important; }
+  #layerBox:not(.open) #lyrFold { border-bottom: 0 !important; }
+  .places .newBtn { right: 10px; bottom: calc(var(--sheet) + 10px); min-height: 44px !important; padding: 0 12px !important;
+    font-size: 15px !important; }
+  .places .vhead { flex-wrap: wrap; row-gap: 8px; }
+  .places #pbody .vhead h2 { white-space: nowrap; }
   .loctable td.t span { max-width: 130px; }
   .loctable th:nth-child(3), .loctable td:nth-child(3), .loctable th:nth-child(4), .loctable td:nth-child(4),
   .loctable th:nth-child(6), .loctable td:nth-child(6) { display: none; }
