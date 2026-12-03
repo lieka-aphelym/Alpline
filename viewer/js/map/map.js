@@ -80,6 +80,19 @@ function applyLayers() {
     if ((k === 'locs' || cacheOn) && cb.checked) g.addTo(map); else g.remove();
   }
 }
+// on a phone the layer box opens from one button (places.css); the choice is not kept: it opens folded each time
+$('lyrFold').onclick = () => {
+  const open = $('layerBox').classList.toggle('open');
+  $('lyrFold').setAttribute('aria-expanded', String(open)); $('lyrFold').querySelector('b').textContent = open ? '−' : '+';
+  declutter();
+};
+// a phone's search field is narrow: a short hint that fits (the long one ended "Find a place, or a")
+const phoneQ = matchMedia('(max-width: 760px)');
+const searchHint = () => { $('search').placeholder = phoneQ.matches ? 'Find a place' : 'Find a place, or a position: 47.26 11.39'; };
+phoneQ.addEventListener('change', searchHint); searchHint();
+// the table's column heads stick under the list's own head, whatever its height (it takes two lines on a phone)
+new ResizeObserver(() => $('listView').style.setProperty('--vhh', `${$('listView').querySelector('.vhead').offsetHeight}px`))
+  .observe($('listView').querySelector('.vhead'));
 $('lyrBase').onclick = () => { const o = Object.keys(BASES); baseStyle = o[(o.indexOf(baseStyle) + 1) % o.length]; save(BASE_KEY, baseStyle); applyBase(); };
 $('lyrZones').onclick = () => { zonesOn = !zonesOn; save(ZONE_KEY, zonesOn ? 'on' : 'off'); applyLayers(); };
 $('lyrCache').onclick = () => { cacheOn = !cacheOn; save(CACHE_KEY, cacheOn ? 'on' : 'off'); applyLayers(); };
@@ -147,8 +160,33 @@ const shapes = {};                         // name -> its square (or route strip
 // a square place by its side, a route by its length
 const areaWords = (l) => (l.corridor ? `${(l.corridor.length_m / 1000).toFixed(1)} km route` : `${+(2 * l.half_size_m / 1000).toFixed(1)} km`);
 
+// The places' names over the map: a name that would cover another one, or lie under a box floating over the map, is
+// hidden (its area, its pilot point and the list still show it; zoom in and it comes back). The chosen place goes
+// first, then the built ones, then by number. On a phone the names of nearby places piled up into an unreadable stack
+// (the owner's report after 1.4.0).
+const labels = [];
+function declutter() {
+  const boxes = ['layerBox', 'bNew', 'mapHint', 'posBox'].map((id) => $(id))
+    .concat([...document.querySelectorAll('.leaflet-control-zoom')])
+    .filter((e) => e && e.offsetParent !== null).map((e) => e.getBoundingClientRect());
+  const hits = (a, b) => a.left < b.right + 2 && b.left < a.right + 2 && a.top < b.bottom + 2 && b.top < a.bottom + 2;
+  const kept = [];
+  for (const it of [...labels].sort((a, b) => b.rank - a.rank || a.i - b.i)) {
+    const el = it.m.getElement();
+    if (!el) continue;
+    el.style.visibility = '';
+    const r = el.getBoundingClientRect();
+    const free = !kept.some((k) => hits(r, k)) && !boxes.some((k) => hits(r, k));
+    el.style.visibility = free ? '' : 'hidden';
+    if (free) kept.push(r);
+  }
+}
+map.on('zoomend moveend', declutter);
+addEventListener('resize', () => setTimeout(declutter, 50));
+
 function drawLocations(locs) {
   groups.locs.clearLayers();
+  labels.length = 0;
   $('fRadio').innerHTML = '<option value="">defaults</option>' + locs.filter((l) => !l.error).map((l) => `<option value="${esc(l.name)}">${esc(l.title)}</option>`).join('');
   const built = locs.filter((l) => l.built).length;
   $('locCount').textContent = locs.length ? `${locs.length} place${locs.length === 1 ? '' : 's'}, ${built} built` : '';
@@ -172,9 +210,10 @@ function drawLocations(locs) {
     poly.addTo(groups.locs);
     shapes[l.name] = poly;
     const [num] = splitName(l.name);
-    L.marker(corner, { interactive: true, keyboard: false, icon: L.divIcon({ className: `locnum${on ? ' on' : ''}${l.built ? '' : ' nb'}`,
+    const label = L.marker(corner, { interactive: true, keyboard: false, icon: L.divIcon({ className: `locnum${on ? ' on' : ''}${l.built ? '' : ' nb'}`,
       html: `${esc(num)} ${esc(placeTitle(l))}`, iconSize: null, iconAnchor: [0, 22] }) }).on('click', (e) => { L.DomEvent.stop(e); if (isNew()) onMapClick(e); else choose(l.name, true); })
       .addTo(groups.locs);
+    labels.push({ m: label, rank: (on ? 2 : 0) + (l.built ? 1 : 0), i: labels.length });
     L.marker(l.pilot, { icon: L.divIcon({ className: 'locpin', html: '', iconSize: [10, 10], iconAnchor: [5, 5] }), keyboard: false })
       .bindTooltip(`${esc(l.title)}: pilot${l.pilot_from_log ? ' (from the first log)' : ''}`, { className: 'tip' }).addTo(groups.locs)
       .on('click', (e) => { L.DomEvent.stop(e); if (isNew()) onMapClick(e); else choose(l.name, true); });
@@ -183,6 +222,7 @@ function drawLocations(locs) {
   }
   drawTable();
   drawCard();
+  requestAnimationFrame(declutter);
 }
 
 function drawTable() {
